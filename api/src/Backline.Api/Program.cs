@@ -1,6 +1,42 @@
+using Backline.Api.Infrastructure;
+using Backline.Api.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
 var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("Backline");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("Connection string 'Backline' is missing.");
+}
+
+builder.Services.AddDbContext<BacklineDbContext>(options =>
+{
+    options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention();
+});
+
+builder.Services.AddOptions<BacklineOptions>()
+  .Bind(builder.Configuration.GetSection(BacklineOptions.SectionName))
+  .Validate(options => options.Paging.MaxPageSize >= 1 && options.Paging.MaxPageSize <= 500, "MaxPageSize must be between 1 and 500.")
+  .Validate(options => options.Paging.DefaultPageSize >= 1 && options.Paging.DefaultPageSize <= options.Paging.MaxPageSize, "DefaultPageSize must be between 1 and MaxPageSize.")
+  .ValidateOnStart();
+
+builder.Services.AddHealthChecks().AddDbContextCheck<BacklineDbContext>(nameof(BacklineDbContext));
+
+builder.Services.AddProblemDetails();
+builder.Services.AddSingleton(TimeProvider.System);
+
 var app = builder.Build();
 
-app.MapGet("/", () => "Hello World!");
+if (app.Services.GetRequiredService<IOptions<BacklineOptions>>().Value.Database.MigrateOnStartup)
+{
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<BacklineDbContext>();
+    dbContext.Database.Migrate();
+}
 
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.MapHealthChecks("/health");
 app.Run();
