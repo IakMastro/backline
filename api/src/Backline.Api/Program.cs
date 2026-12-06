@@ -1,4 +1,8 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Backline.Api.Features.Media;
 using Backline.Api.Infrastructure;
+using Backline.Api.Infrastructure.Auth;
 using Backline.Api.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -26,6 +30,8 @@ builder.Services.AddHealthChecks().AddDbContextCheck<BacklineDbContext>(nameof(B
 
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<ICurrentUser, PlaceholderCurrentUser>();
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<MediaFormat>(JsonNamingPolicy.CamelCase)));
 
 var app = builder.Build();
 
@@ -38,5 +44,9 @@ if (app.Services.GetRequiredService<IOptions<BacklineOptions>>().Value.Database.
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+
+// Endpoints
 app.MapHealthChecks("/health");
+app.MapMediaEndpoints();
+
 app.Run();
