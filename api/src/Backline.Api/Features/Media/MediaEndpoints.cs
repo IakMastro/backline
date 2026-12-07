@@ -28,7 +28,7 @@ public static class MediaEndpoints
         detail: $"No media item with id '{id}'.",
         title: "Media item not found",
         statusCode: 404
-        );
+    );
 
     private static ProblemHttpResult DuplicateProblem(MediaItemRequest request) => TypedResults.Problem(
         detail: $"You already have this {request.Format.ToString().ToLowerInvariant()}: {request.Artist} – {request.Title} ({request.ReleaseYear?.ToString() ?? "no year"}).",
@@ -36,21 +36,33 @@ public static class MediaEndpoints
         statusCode: 409
     );
 
+    private static ValidationProblem AcquiredOnValidationProblem() => TypedResults.ValidationProblem(
+        title: "AcquiredOn invalid value",
+        errors: new Dictionary<string, string[]> { ["acquiredOn"] = ["Acquired date cannot be in the future."] }
+    );
+
     /// Maps the /v1/media group with RequireAuthorization() and the five endpoints of §3.2.
     public static IEndpointRouteBuilder MapMediaEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/v1/media");
 
-        group.MapPost("", async Task<Results<ProblemHttpResult, Created<MediaItemResponse>>> (
+        group.MapPost("", async Task<Results<ProblemHttpResult, ValidationProblem, Created<MediaItemResponse>>> (
             ICurrentUser currentUser,
+            ILogger<MediaItem> logger,
             TimeProvider timeProvider,
             BacklineDbContext dbContext,
             CancellationToken cancellationToken,
             MediaItemRequest request
         ) =>
         {
-            var mediaId = Guid.CreateVersion7();
             var timeInstant = timeProvider.GetUtcNow();
+            var today = DateOnly.FromDateTime(timeInstant.UtcDateTime);
+            if (request.AcquiredOn > today)
+            {
+                return AcquiredOnValidationProblem();
+            }
+
+            var mediaId = Guid.CreateVersion7();
             var newMediaItem = new MediaItem
             {
                 Id = mediaId,
@@ -78,12 +90,19 @@ public static class MediaEndpoints
                 return DuplicateProblem(request);
             }
 
+            var formatFirstYear = request.Format.FirstYear();
+            if (formatFirstYear is not null && formatFirstYear > request.ReleaseYear)
+            {
+                logger.LogWarning("{Format} '{Title}' has release year {ReleaseYear}, before the format existed ({FirstYear}); saved anyway, check the year.", request.Format, request.Title, request.ReleaseYear, formatFirstYear);
+            }
+
             return TypedResults.Created($"/v1/media/{mediaId}", ToResponse(newMediaItem));
         });
 
         group.MapGet("", async Task<Results<ProblemHttpResult, Ok<PagedResponse<MediaItemResponse>>>> (
             ICurrentUser currentUser,
             IOptions<BacklineOptions> options,
+            ILogger<MediaItem> logger,
             BacklineDbContext dbContext,
             CancellationToken cancellationToken,
             string? format,
@@ -95,7 +114,9 @@ public static class MediaEndpoints
             pageSize ??= options.Value.Paging.DefaultPageSize;
             if (pageSize > options.Value.Paging.MaxPageSize)
             {
-                pageSize = options.Value.Paging.MaxPageSize;
+                var maxPageSize = options.Value.Paging.MaxPageSize;
+                logger.LogWarning("Requested page size {Requested} exceeds the maximum {Max}; using {Max}.", pageSize, maxPageSize, maxPageSize);
+                pageSize = maxPageSize;
             }
 
             if (page < 1 || pageSize < 1)
@@ -166,7 +187,7 @@ public static class MediaEndpoints
             return TypedResults.Ok(ToResponse(mediaItem));
         });
 
-        group.MapPut("/{id:guid}", async Task<Results<ProblemHttpResult, Ok<MediaItemResponse>>> (
+        group.MapPut("/{id:guid}", async Task<Results<ProblemHttpResult, ValidationProblem, Ok<MediaItemResponse>>> (
             Guid id,
             ICurrentUser currentUser,
             TimeProvider timeProvider,
@@ -175,6 +196,13 @@ public static class MediaEndpoints
             MediaItemRequest request
         ) =>
         {
+            var timeInstant = timeProvider.GetUtcNow();
+            var today = DateOnly.FromDateTime(timeInstant.UtcDateTime);
+            if (request.AcquiredOn > today)
+            {
+                return AcquiredOnValidationProblem();
+            }
+
             var mediaItem = await dbContext.MediaItems
                 .Where(m => m.Id == id && m.OwnerId == currentUser.Id)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -191,7 +219,7 @@ public static class MediaEndpoints
             mediaItem.CatalogNumber = request.CatalogNumber;
             mediaItem.AcquiredOn = request.AcquiredOn;
             mediaItem.Notes = request.Notes;
-            mediaItem.UpdatedAt = timeProvider.GetUtcNow();
+            mediaItem.UpdatedAt = timeInstant;
 
             try
             {

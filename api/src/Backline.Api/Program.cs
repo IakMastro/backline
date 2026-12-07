@@ -32,6 +32,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ICurrentUser, PlaceholderCurrentUser>();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<MediaFormat>(JsonNamingPolicy.CamelCase)));
+builder.Services.AddValidation();
 
 var app = builder.Build();
 
@@ -42,7 +43,12 @@ if (app.Services.GetRequiredService<IOptions<BacklineOptions>>().Value.Database.
     dbContext.Database.Migrate();
 }
 
-app.UseExceptionHandler();
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = ex => ex is BadHttpRequestException bad
+        ? bad.StatusCode
+        : 500
+});
 app.UseStatusCodePages();
 
 // Endpoints
