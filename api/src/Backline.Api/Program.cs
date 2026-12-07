@@ -27,12 +27,15 @@ builder.Services.AddOptions<BacklineOptions>()
   .ValidateOnStart();
 
 builder.Services.AddHealthChecks().AddDbContextCheck<BacklineDbContext>(nameof(BacklineDbContext));
-
+builder.Services.AddAuthentication().AddJwtBearer(options => options.MapInboundClaims = false);
+builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<ICurrentUser, PlaceholderCurrentUser>();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<MediaFormat>(JsonNamingPolicy.CamelCase)));
 builder.Services.AddValidation();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 
 var app = builder.Build();
 
@@ -41,6 +44,11 @@ if (app.Services.GetRequiredService<IOptions<BacklineOptions>>().Value.Database.
     using var scope = app.Services.CreateScope();
     var dbContext = scope.ServiceProvider.GetRequiredService<BacklineDbContext>();
     dbContext.Database.Migrate();
+}
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
 }
 
 app.UseExceptionHandler(new ExceptionHandlerOptions

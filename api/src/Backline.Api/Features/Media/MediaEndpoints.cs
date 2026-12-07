@@ -44,7 +44,7 @@ public static class MediaEndpoints
     /// Maps the /v1/media group with RequireAuthorization() and the five endpoints of §3.2.
     public static IEndpointRouteBuilder MapMediaEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/v1/media");
+        var group = app.MapGroup("/v1/media").RequireAuthorization();
 
         group.MapPost("", async Task<Results<ProblemHttpResult, ValidationProblem, Created<MediaItemResponse>>> (
             ICurrentUser currentUser,

@@ -1,10 +1,15 @@
-namespace Backline.Api.Infrastructure.Auth;
+using System.Security.Claims;
 
-// EX-02 §3.2 stub: the interface is given. The implementation (reading the "sub" claim) is yours.
+namespace Backline.Api.Infrastructure.Auth;
 
 /// Reads who is calling. Registered as a scoped service.
 public interface ICurrentUser
 {
     /// The "sub" claim of the authenticated user. Throws InvalidOperationException if called without one.
     string Id { get; }
+}
+
+sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : ICurrentUser
+{
+    public string Id => httpContextAccessor.HttpContext?.User.FindFirstValue("sub") ?? throw new InvalidOperationException("No authenticated user with a 'sub' claim.");
 }
