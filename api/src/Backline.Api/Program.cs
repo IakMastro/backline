@@ -6,6 +6,7 @@ using Backline.Api.Infrastructure.Auth;
 using Backline.Api.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -58,6 +59,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
         : 500
 });
 app.UseStatusCodePages();
+app.MapGet("/throwaway", async (string q, BacklineDbContext conn) => new Npgsql.NpgsqlCommand("SELECT … WHERE title = '" + q + "'", (NpgsqlConnection)conn.Database.GetDbConnection()));
 
 // Endpoints
 app.MapHealthChecks("/health");
