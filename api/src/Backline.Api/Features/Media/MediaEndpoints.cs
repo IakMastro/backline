@@ -47,57 +47,57 @@ public static class MediaEndpoints
         var group = app.MapGroup("/v1/media").RequireAuthorization();
 
         group.MapPost("", async Task<Results<ProblemHttpResult, ValidationProblem, Created<MediaItemResponse>>> (
-         ICurrentUser currentUser,
-         ILogger<MediaItem> logger,
-         TimeProvider timeProvider,
-         BacklineDbContext dbContext,
-         CancellationToken cancellationToken,
-         MediaItemRequest request
-     ) =>
-     {
-         var timeInstant = timeProvider.GetUtcNow();
-         var today = DateOnly.FromDateTime(timeInstant.UtcDateTime);
-         if (request.AcquiredOn > today)
-         {
-             return AcquiredOnValidationProblem();
-         }
+            ICurrentUser currentUser,
+            ILogger<MediaItem> logger,
+            TimeProvider timeProvider,
+            BacklineDbContext dbContext,
+            CancellationToken cancellationToken,
+            MediaItemRequest request
+        ) =>
+        {
+            var timeInstant = timeProvider.GetUtcNow();
+            var today = DateOnly.FromDateTime(timeInstant.UtcDateTime);
+            if (request.AcquiredOn > today)
+            {
+                return AcquiredOnValidationProblem();
+            }
 
-         var mediaId = Guid.CreateVersion7();
-         var newMediaItem = new MediaItem
-         {
-             Id = mediaId,
-             OwnerId = currentUser.Id,
-             Format = request.Format,
-             Title = request.Title,
-             Artist = request.Artist,
-             ReleaseYear = request.ReleaseYear,
-             Label = request.Label,
-             CatalogNumber = request.CatalogNumber,
-             AcquiredOn = request.AcquiredOn,
-             Notes = request.Notes,
-             CreatedAt = timeInstant,
-             UpdatedAt = timeInstant
-         };
+            var mediaId = Guid.CreateVersion7();
+            var newMediaItem = new MediaItem
+            {
+                Id = mediaId,
+                OwnerId = currentUser.Id,
+                Format = request.Format,
+                Title = request.Title,
+                Artist = request.Artist,
+                ReleaseYear = request.ReleaseYear,
+                Label = request.Label,
+                CatalogNumber = request.CatalogNumber,
+                AcquiredOn = request.AcquiredOn,
+                Notes = request.Notes,
+                CreatedAt = timeInstant,
+                UpdatedAt = timeInstant
+            };
 
-         dbContext.MediaItems.Add(newMediaItem);
+            dbContext.MediaItems.Add(newMediaItem);
 
-         try
-         {
-             await dbContext.SaveChangesAsync(cancellationToken);
-         }
-         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-         {
-             return DuplicateProblem(request);
-         }
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                return DuplicateProblem(request);
+            }
 
-         var formatFirstYear = request.Format.FirstYear();
-         if (formatFirstYear is not null && formatFirstYear > request.ReleaseYear)
-         {
-             logger.LogWarning("{Format} '{Title}' has release year {ReleaseYear}, before the format existed ({FirstYear}); saved anyway, check the year.", request.Format, request.Title, request.ReleaseYear, formatFirstYear);
-         }
+            var formatFirstYear = request.Format.FirstYear();
+            if (formatFirstYear is not null && formatFirstYear > request.ReleaseYear)
+            {
+                logger.LogWarning("{Format} '{Title}' has release year {ReleaseYear}, before the format existed ({FirstYear}); saved anyway, check the year.", request.Format, request.Title, request.ReleaseYear, formatFirstYear);
+            }
 
-         return TypedResults.Created($"/v1/media/{mediaId}", ToResponse(newMediaItem));
-     });
+            return TypedResults.Created($"/v1/media/{mediaId}", ToResponse(newMediaItem));
+        });
 
         group.MapGet("", async Task<Results<ProblemHttpResult, Ok<PagedResponse<MediaItemResponse>>>> (
             ICurrentUser currentUser,
