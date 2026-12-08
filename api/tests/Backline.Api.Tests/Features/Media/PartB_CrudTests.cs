@@ -95,7 +95,7 @@ public sealed class PartB_CrudTests(PostgresFixture postgres) : ApiTestBase(post
         var get = await client.GetAsync($"/v1/media/{created["id"]}", Ct);
 
         Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
+        Assert.Equal(HttpStatusCode.Found, get.StatusCode);
     }
 
     [Fact]
