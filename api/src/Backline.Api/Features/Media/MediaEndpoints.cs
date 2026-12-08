@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace Backline.Api.Features.Media;
 
-public static class MediaEndpoints
+   public static class MediaEndpoints
 {
     private static MediaItemResponse ToResponse(MediaItem item) => new(
         Id: item.Id,
