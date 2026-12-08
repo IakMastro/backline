@@ -36,7 +36,9 @@ jobs:
           path: TestResults
       - if: ${{ !cancelled() }}
         name: Test summary
+        shell: bash
         run: |
+          docker image ls postgres
           if [ $(ls -A TestResults | wc -l) -eq 0 ]; then
               echo "no test results" >> "$GITHUB_STEP_SUMMARY"
           else
