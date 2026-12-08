@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    name: build-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore --locked-mode
+      - name: Check formatting
+        run: dotnet format --verify-no-changes --no-restore
+      - name: Build
+        run: dotnet build -c Release --no-restore
+      - name: Test
+        run: dotnet test -c Release --no-build --report-xunit-trx --results-directory TestResults
+      - if: ${{ !cancelled() }}
+        name: Upload test results
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+      - if: ${{ !cancelled() }}
+        name: Test summary
+        run: |
+          if [ $(ls -A TestResults | wc -l) -eq 0 ]; then
+              echo "no test results" >> "$GITHUB_STEP_SUMMARY"
+          else
+              passed=$(grep -h -o ' passed="[0-9]*"' TestResults/*.trx | grep -o "[0-9]*" | awk '{s+=$1} END {print s+0}')
+              failed=$(grep -h -o ' failed="[0-9]*"' TestResults/*.trx | grep -o "[0-9]*" | awk '{s+=$1} END {print s+0}')
+              skipped=$(grep -h -o ' notExecuted="[0-9]*"' TestResults/*.trx | grep -o "[0-9]*" | awk '{s+=$1} END {print s+0}')
+              echo "Tests: $passed passed, $failed failed, $skipped skipped"  >> "$GITHUB_STEP_SUMMARY"
+          fi
