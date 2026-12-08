@@ -59,7 +59,12 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
         : 500
 });
 app.UseStatusCodePages();
-app.MapGet("/throwaway", async (string q, BacklineDbContext conn) => new Npgsql.NpgsqlCommand("SELECT … WHERE title = '" + q + "'", (NpgsqlConnection)conn.Database.GetDbConnection()));
+app.MapGet("/throwaway", async (string q, BacklineDbContext conn) =>
+{
+    var command = new NpgsqlCommand("SELECT … WHERE title = '" + q + "'", (NpgsqlConnection)conn.Database.GetDbConnection());
+    await command.ExecuteScalarAsync();
+    return Results.Ok();
+});
 
 // Endpoints
 app.MapHealthChecks("/health");
