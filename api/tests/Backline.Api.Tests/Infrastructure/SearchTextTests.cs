@@ -14,6 +14,8 @@ public sealed class SearchTextTests
         { "Sigur   Rós", "sigur ros" },
         { "Ημισκούμπρια", "ημισκουμπρια" },
         { "ΟΔΥΣΣΕΑΣ", "οδυσσεασ" },
+        // An already-lowercase final sigma: ToLowerInvariant leaves 'ς' alone, so only the explicit mapping catches it.
+        { "Οδυσσέας", "οδυσσεασ" },
         { "Λunatics", "λunatics" },
         { null, "" },
         { "   ", "" },
