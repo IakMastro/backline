@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Backline.Api.Features.Artists;
 using Backline.Api.Features.Media;
 using Backline.Api.Infrastructure;
 using Backline.Api.Infrastructure.Auth;
@@ -37,6 +38,8 @@ builder.Services.AddValidation();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 
+builder.Services.AddScoped<IArtistResolver, ArtistResolver>();
+
 var app = builder.Build();
 
 if (app.Services.GetRequiredService<IOptions<BacklineOptions>>().Value.Database.MigrateOnStartup)
@@ -62,5 +65,6 @@ app.UseStatusCodePages();
 // Endpoints
 app.MapHealthChecks("/health");
 app.MapMediaEndpoints();
+app.MapArtistEndpoints();
 
 app.Run();

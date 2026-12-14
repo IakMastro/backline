@@ -17,10 +17,44 @@ namespace Backline.Api.Infrastructure.Database.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("Backline.Api.Features.Artists.Artist", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("SearchName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("search_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_artists");
+
+                    b.HasIndex("OwnerId", "SearchName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_artists_owner_id_search_name");
+
+                    b.ToTable("artists", (string)null);
+                });
 
             modelBuilder.Entity("Backline.Api.Features.Media.MediaItem", b =>
                 {
@@ -32,11 +66,9 @@ namespace Backline.Api.Infrastructure.Database.Migrations
                         .HasColumnType("date")
                         .HasColumnName("acquired_on");
 
-                    b.Property<string>("Artist")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("artist");
+                    b.Property<Guid>("ArtistId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("artist_id");
 
                     b.Property<string>("CatalogNumber")
                         .HasMaxLength(50)
@@ -85,13 +117,33 @@ namespace Backline.Api.Infrastructure.Database.Migrations
                     b.HasKey("Id")
                         .HasName("pk_media_items");
 
-                    b.HasIndex("OwnerId", "Format", "Artist", "Title", "ReleaseYear")
-                        .IsUnique()
-                        .HasDatabaseName("ix_media_items_owner_id_format_artist_title_release_year");
+                    b.HasIndex("ArtistId")
+                        .HasDatabaseName("ix_media_items_artist_id");
 
-                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerId", "Format", "Artist", "Title", "ReleaseYear"), false);
+                    b.HasIndex("OwnerId", "Format", "ArtistId", "Title", "ReleaseYear")
+                        .IsUnique()
+                        .HasDatabaseName("ix_media_items_owner_id_format_artist_id_title_release_year");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerId", "Format", "ArtistId", "Title", "ReleaseYear"), false);
 
                     b.ToTable("media_items", (string)null);
+                });
+
+            modelBuilder.Entity("Backline.Api.Features.Media.MediaItem", b =>
+                {
+                    b.HasOne("Backline.Api.Features.Artists.Artist", "Artist")
+                        .WithMany("MediaItems")
+                        .HasForeignKey("ArtistId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_media_items_artists_artist_id");
+
+                    b.Navigation("Artist");
+                });
+
+            modelBuilder.Entity("Backline.Api.Features.Artists.Artist", b =>
+                {
+                    b.Navigation("MediaItems");
                 });
 #pragma warning restore 612, 618
         }
