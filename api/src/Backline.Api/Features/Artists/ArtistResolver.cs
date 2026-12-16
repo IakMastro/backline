@@ -2,6 +2,7 @@ using Backline.Api.Infrastructure.Auth;
 using Backline.Api.Infrastructure.Database;
 using Backline.Api.Infrastructure.Text;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Backline.Api.Features.Artists;
 
@@ -32,7 +33,16 @@ public sealed class ArtistResolver(BacklineDbContext db, ICurrentUser currentUse
             };
 
             db.Artists.Add(artist);
-            await db.SaveChangesAsync(ct);
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                db.Entry(artist).State = EntityState.Detached;
+                artist = await db.Artists.SingleAsync(a => a.OwnerId == currentUser.Id && a.SearchName == normalizedName, ct);
+            }
         }
 
         return artist;

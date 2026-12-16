@@ -1,7 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Backline.Api.Features.Artists;
+using Backline.Api.Features.Concerts;
 using Backline.Api.Features.Media;
+using Backline.Api.Features.Venues;
 using Backline.Api.Infrastructure;
 using Backline.Api.Infrastructure.Auth;
 using Backline.Api.Infrastructure.Database;
@@ -39,6 +41,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 
 builder.Services.AddScoped<IArtistResolver, ArtistResolver>();
+builder.Services.AddScoped<IVenueResolver, VenueResolver>();
 
 var app = builder.Build();
 
@@ -66,5 +69,6 @@ app.UseStatusCodePages();
 app.MapHealthChecks("/health");
 app.MapMediaEndpoints();
 app.MapArtistEndpoints();
+app.MapConcertEndpoints();
 
 app.Run();
