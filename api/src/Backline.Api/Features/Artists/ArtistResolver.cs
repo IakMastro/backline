@@ -13,9 +13,16 @@ public interface IArtistResolver
     Task<Artist> GetOrCreateAsync(string name, CancellationToken ct);
 }
 
-public sealed class ArtistResolver(BacklineDbContext db, ICurrentUser currentUser) : IArtistResolver
+public sealed class ArtistResolver(
+    BacklineDbContext db,
+    ICurrentUser currentUser,
+    ILogger<ArtistResolver> logger
+) : IArtistResolver
 {
-    public async Task<Artist> GetOrCreateAsync(string name, CancellationToken ct)
+    public async Task<Artist> GetOrCreateAsync(
+        string name,
+        CancellationToken ct
+    )
     {
         var normalizedName = SearchText.Normalize(name);
         var artist = await db.Artists
@@ -43,6 +50,11 @@ public sealed class ArtistResolver(BacklineDbContext db, ICurrentUser currentUse
                 db.Entry(artist).State = EntityState.Detached;
                 artist = await db.Artists.SingleAsync(a => a.OwnerId == currentUser.Id && a.SearchName == normalizedName, ct);
             }
+        }
+
+        if (artist.Name != name)
+        {
+            logger.LogWarning("Artist '{Requested}' matched existing artist '{Existing}'.", LogSafe.Value(name), LogSafe.Value(artist.Name));
         }
 
         return artist;

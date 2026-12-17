@@ -52,10 +52,11 @@ public static class ArtistEndpoints
             }
 
             var total = await query.CountAsync(cancellationToken);
-            var artists = await query.OrderBy(a => a.Name)
+            var artists = await query.OrderByDescending(a => a.Concerts.Count)
+                .ThenBy(a => a.SearchName)
                 .Skip((page - 1) * (int)pageSize)
                 .Take((int)pageSize)
-                .Select(a => new ArtistSummary(a.Id, a.Name, 0, a.MediaItems.Count))
+                .Select(a => new ArtistSummary(a.Id, a.Name, a.Concerts.Count, a.MediaItems.Count))
                 .ToListAsync(cancellationToken);
 
             var response = new PagedResponse<ArtistSummary>(

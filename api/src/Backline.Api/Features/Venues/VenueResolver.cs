@@ -12,7 +12,11 @@ public interface IVenueResolver
     Task<Venue> GetOrCreateAsync(string name, string? city, CancellationToken ct);
 }
 
-public sealed class VenueResolver(BacklineDbContext db, ICurrentUser currentUser) : IVenueResolver
+public sealed class VenueResolver(
+    BacklineDbContext db,
+    ICurrentUser currentUser,
+    ILogger<VenueResolver> logger
+) : IVenueResolver
 {
     public async Task<Venue> GetOrCreateAsync(string name, string? city, CancellationToken ct)
     {
@@ -42,6 +46,11 @@ public sealed class VenueResolver(BacklineDbContext db, ICurrentUser currentUser
                 db.Entry(venue).State = EntityState.Detached;
                 venue = await db.Venues.SingleAsync(a => a.OwnerId == currentUser.Id && a.SearchName == normalizedName, ct);
             }
+        }
+
+        if (venue.Name != name)
+        {
+            logger.LogWarning("Venue '{Requested}' matched existing venue '{Existing}'.", LogSafe.Value(name), LogSafe.Value(venue.Name));
         }
 
         if (venue.City is null && city is not null)

@@ -98,7 +98,12 @@ public static class MediaEndpoints
             var formatFirstYear = request.Format.FirstYear();
             if (formatFirstYear is not null && formatFirstYear > request.ReleaseYear)
             {
-                logger.LogWarning("{Format} '{Title}' has release year {ReleaseYear}, before the format existed ({FirstYear}); saved anyway, check the year.", request.Format, request.Title, request.ReleaseYear, formatFirstYear);
+                logger.LogWarning("{Format} '{Title}' has release year {ReleaseYear}, before the format existed ({FirstYear}); saved anyway, check the year.",
+                    request.Format,
+                    LogSafe.Value(request.Title),
+                    request.ReleaseYear,
+                    formatFirstYear
+                );
             }
 
             return TypedResults.Created($"/v1/media/{mediaId}", ToResponse(newMediaItem));

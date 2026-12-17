@@ -70,5 +70,6 @@ app.MapHealthChecks("/health");
 app.MapMediaEndpoints();
 app.MapArtistEndpoints();
 app.MapConcertEndpoints();
+app.MapVenueEndpoints();
 
 app.Run();

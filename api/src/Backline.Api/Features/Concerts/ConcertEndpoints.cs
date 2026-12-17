@@ -165,6 +165,11 @@ public static class ConcertEndpoints
             ILogger<Concert> logger,
             BacklineDbContext dbContext,
             CancellationToken cancellationToken,
+            string? search,
+            string? artist,
+            string? venue,
+            int? year,
+            int? minRating,
             int? pageSize,
             int page = 1
         ) =>
@@ -189,6 +194,36 @@ public static class ConcertEndpoints
             var query = dbContext.Concerts
                 .AsNoTracking()
                 .Where(c => c.OwnerId == currentUser.Id);
+
+            if (artist is not null)
+            {
+                query = query.Where(c => c.Lineup.Any(l => l.Artist.SearchName == SearchText.Normalize(artist)));
+            }
+
+            if (venue is not null)
+            {
+                query = query.Where(c => c.Venue.SearchName == SearchText.Normalize(venue));
+            }
+
+            if (year is not null)
+            {
+                query = query.Where(c => c.Date.Year == year);
+            }
+
+            if (minRating is not null)
+            {
+                query = query.Where(c => c.Rating >= minRating);
+            }
+
+            if (search is not null)
+            {
+                var normalizedSearch = SearchText.Normalize(search);
+                query = query.Where(c =>
+                    c.Lineup.Any(l => EF.Functions.ILike(l.Artist.SearchName, $"%{normalizedSearch}%")) ||
+                    EF.Functions.ILike(c.Venue.SearchName, $"%{normalizedSearch}%") ||
+                    EF.Functions.ILike(c.Title, $"%{search}%")
+                );
+            }
 
             var total = await query.CountAsync(cancellationToken);
             var concerts = await query.OrderByDescending(c => c.Date)
