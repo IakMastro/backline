@@ -1,8 +1,6 @@
 namespace Backline.Api.Infrastructure;
 
-// EX-02 §3.2 stub: the shape is given. Binding and startup validation (rule 3.3.1) are yours to add.
-
-/// Typed options bound from the "Backline" section, validated at startup.
+/// Typed options bound from the "Backline" section. Program.cs validates them at startup.
 public sealed class BacklineOptions
 {
     public const string SectionName = "Backline";

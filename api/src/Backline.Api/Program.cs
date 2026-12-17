@@ -12,6 +12,7 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Stop here with a clear message, instead of failing on the first request that needs the database.
 var connectionString = builder.Configuration.GetConnectionString("Backline");
 if (string.IsNullOrWhiteSpace(connectionString))
 {
@@ -30,6 +31,7 @@ builder.Services.AddOptions<BacklineOptions>()
   .ValidateOnStart();
 
 builder.Services.AddHealthChecks().AddDbContextCheck<BacklineDbContext>(nameof(BacklineDbContext));
+// MapInboundClaims = false keeps the JWT claim names as they are, so CurrentUser can read "sub".
 builder.Services.AddAuthentication().AddJwtBearer(options => options.MapInboundClaims = false);
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
@@ -57,6 +59,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+// A malformed body throws BadHttpRequestException: keep its 4xx status, and return 500 for anything else.
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     StatusCodeSelector = ex => ex is BadHttpRequestException bad

@@ -8,6 +8,7 @@ public class ArtistConfiguration : IEntityTypeConfiguration<Artist>
     public void Configure(EntityTypeBuilder<Artist> builder)
     {
         builder.HasKey(x => x.Id);
+        // This index is what stops duplicates when two requests arrive together. ArtistResolver relies on it.
         builder.HasIndex(x => new { x.OwnerId, x.SearchName })
             .IsUnique();
         builder.Property(x => x.Id).ValueGeneratedNever();

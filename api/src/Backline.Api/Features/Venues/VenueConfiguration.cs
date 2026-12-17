@@ -8,6 +8,7 @@ public class VenueConfiguration : IEntityTypeConfiguration<Venue>
     public void Configure(EntityTypeBuilder<Venue> builder)
     {
         builder.HasKey(x => x.Id);
+        // This index is what stops duplicates when two requests arrive together. VenueResolver relies on it.
         builder.HasIndex(x => new { x.OwnerId, x.SearchName })
             .IsUnique();
         builder.Property(x => x.Id).ValueGeneratedNever();

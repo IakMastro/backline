@@ -47,11 +47,15 @@ public sealed class ArtistResolver(
             }
             catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
+                // Another request created the same artist first, and the unique index refused ours.
+                // Detach our row, or the next SaveChanges would try to insert it again, then read theirs.
+                // Inside a transaction this still works, because EF Core rolls back to a savepoint.
                 db.Entry(artist).State = EntityState.Detached;
                 artist = await db.Artists.SingleAsync(a => a.OwnerId == currentUser.Id && a.SearchName == normalizedName, ct);
             }
         }
 
+        // The first spelling wins. Log the difference, because it could also be a typo.
         if (artist.Name != name)
         {
             logger.LogWarning("Artist '{Requested}' matched existing artist '{Existing}'.", LogSafe.Value(name), LogSafe.Value(artist.Name));

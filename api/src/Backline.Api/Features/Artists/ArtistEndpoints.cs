@@ -52,6 +52,7 @@ public static class ArtistEndpoints
             }
 
             var total = await query.CountAsync(cancellationToken);
+            // Select lets Postgres do the counting, so no concerts or media items are loaded.
             var artists = await query.OrderByDescending(a => a.Concerts.Count)
                 .ThenBy(a => a.SearchName)
                 .Skip((page - 1) * (int)pageSize)

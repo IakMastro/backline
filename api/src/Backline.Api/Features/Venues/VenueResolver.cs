@@ -43,6 +43,7 @@ public sealed class VenueResolver(
             }
             catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
+                // Another request created the same venue first: see ArtistResolver.
                 db.Entry(venue).State = EntityState.Detached;
                 venue = await db.Venues.SingleAsync(a => a.OwnerId == currentUser.Id && a.SearchName == normalizedName, ct);
             }
@@ -53,6 +54,7 @@ public sealed class VenueResolver(
             logger.LogWarning("Venue '{Requested}' matched existing venue '{Existing}'.", LogSafe.Value(name), LogSafe.Value(venue.Name));
         }
 
+        // Fill in a missing city, but never overwrite one that is already there.
         if (venue.City is null && city is not null)
         {
             venue.City = city;

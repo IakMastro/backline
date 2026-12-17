@@ -2,6 +2,7 @@ using Backline.Api.Features.Venues;
 
 namespace Backline.Api.Features.Concerts;
 
+/// A concert the user went to. The same user can have only one per date and venue.
 public class Concert
 {
     public Guid Id { get; set; }

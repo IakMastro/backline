@@ -39,6 +39,8 @@ public static class ConcertEndpoints
         detail: $"You already have a concert at {venue.Name} on {request.Date:yyyy-MM-dd}."
     );
 
+    /// Finds or creates the artists in normalised-name order, not in lineup order.
+    /// Otherwise two requests with the same new artists in opposite order could each wait for the other (a deadlock).
     private static async Task<Dictionary<string, Artist>> ResolveArtistsAsync(
         IReadOnlyList<string> names, IArtistResolver artists, CancellationToken ct
     )
@@ -52,6 +54,7 @@ public static class ConcertEndpoints
         return resolved;
     }
 
+    /// Checks what the attributes on ConcertRequest can't: each name in the list, and duplicates by normalised name.
     private static ValidationProblem? ValidateLineup(IReadOnlyList<string> names)
     {
         var seen = new HashSet<string>();
@@ -86,6 +89,7 @@ public static class ConcertEndpoints
     }
 
 
+    /// Maps the five /v1/concerts endpoints. They all need a token, and only see the caller's own concerts.
     public static IEndpointRouteBuilder MapConcertEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/v1/concerts").RequireAuthorization();
@@ -122,6 +126,7 @@ public static class ConcertEndpoints
                 return lineupProblems;
             }
 
+            // The resolvers save new venues and artists straight away. The transaction undoes that if the concert is refused.
             await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
             var venue = await venues.GetOrCreateAsync(request.Venue, request.City, cancellationToken);
             newConcert.Venue = venue;
@@ -131,6 +136,7 @@ public static class ConcertEndpoints
                 request.Artists, artists, cancellationToken
             );
 
+            // The lineup itself keeps the order of the request.
             short billingOrder = 1;
             foreach (var name in request.Artists)
             {
@@ -217,6 +223,7 @@ public static class ConcertEndpoints
 
             if (search is not null)
             {
+                // Titles have no normalised column, so accents do matter when searching in them.
                 var normalizedSearch = SearchText.Normalize(search);
                 query = query.Where(c =>
                     c.Lineup.Any(l => EF.Functions.ILike(l.Artist.SearchName, $"%{normalizedSearch}%")) ||
@@ -228,6 +235,7 @@ public static class ConcertEndpoints
             var total = await query.CountAsync(cancellationToken);
             var concerts = await query.OrderByDescending(c => c.Date)
                 .ThenBy(c => c.Title)
+                // Id breaks ties, so a concert can't show up on two pages or on none.
                 .ThenBy(c => c.Id)
                 .Skip((page - 1) * (int)pageSize)
                 .Take((int)pageSize)
@@ -316,6 +324,8 @@ public static class ConcertEndpoints
                 });
                 billingOrder += 1;
             }
+            // Delete the old lineup first. In a single save, the new rows could clash with the old ones,
+            // which have the same keys and billing orders.
             concert.Lineup.Clear();
             await dbContext.SaveChangesAsync(cancellationToken);
 

@@ -46,8 +46,7 @@ public sealed class BacklineApiFactory(string connectionString, string environme
             services.AddSingleton<TimeProvider>(Clock);
             services.ConfigureDbContext<BacklineDbContext>(options => options.AddInterceptors(Sql));
 
-            // Has no effect until Part D registers JWT bearer; then it swaps the dev-token
-            // settings for the test issuer, audience and signing key.
+            // Swaps the dev-token settings for the test issuer, audience and signing key.
             services.PostConfigure<JwtBearerOptions>(
                 JwtBearerDefaults.AuthenticationScheme,
                 options => options.TokenValidationParameters = TestTokens.ValidationParameters());

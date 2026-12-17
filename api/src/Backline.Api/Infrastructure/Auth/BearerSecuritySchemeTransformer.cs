@@ -5,6 +5,7 @@ using Microsoft.OpenApi;
 
 namespace Backline.Api.Infrastructure.Auth;
 
+/// Adds the Bearer scheme to the OpenAPI document, so API clients know that the endpoints take a JWT.
 internal sealed class BearerSecuritySchemeTransformer(IAuthenticationSchemeProvider authenticationSchemeProvider) : IOpenApiDocumentTransformer
 {
     public async Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)

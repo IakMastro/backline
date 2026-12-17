@@ -8,15 +8,18 @@ public class MediaItemConfiguration : IEntityTypeConfiguration<MediaItem>
     public void Configure(EntityTypeBuilder<MediaItem> builder)
     {
         builder.HasKey(x => x.Id);
+        // By default Postgres treats nulls as different, so two copies without a year would both be accepted.
         builder.HasIndex(x => new { x.OwnerId, x.Format, x.ArtistId, x.Title, x.ReleaseYear })
                 .AreNullsDistinct(false)
                 .IsUnique();
+        // Restrict: an artist that is still used can't be deleted.
         builder.HasOne(x => x.Artist)
             .WithMany(e => e.MediaItems)
             .HasForeignKey(e => e.ArtistId)
             .IsRequired()
             .OnDelete(DeleteBehavior.Restrict);
 
+        // The app creates the IDs (UUID v7), not the database.
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.OwnerId).IsRequired().HasMaxLength(200);
         builder.Property(x => x.Format).IsRequired().HasConversion(

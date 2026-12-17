@@ -25,7 +25,6 @@ public sealed class PostgresFixture : IAsyncLifetime
 
         // Apply migrations through the app's own DbContext registration, so the model the
         // migrations are checked against is exactly the one the app uses (snake_case included).
-        // Until Program.cs registers BacklineDbContext there is nothing to migrate, so skip.
         await using var factory = new BacklineApiFactory(ConnectionString);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetService<BacklineDbContext>();

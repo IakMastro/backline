@@ -43,7 +43,7 @@ public static class MediaEndpoints
         errors: new Dictionary<string, string[]> { ["acquiredOn"] = ["Acquired date cannot be in the future."] }
     );
 
-    /// Maps the /v1/media group with RequireAuthorization() and the five endpoints of §3.2.
+    /// Maps the five /v1/media endpoints. They all need a token, and only see the caller's own items.
     public static IEndpointRouteBuilder MapMediaEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/v1/media").RequireAuthorization();
@@ -95,6 +95,7 @@ public static class MediaEndpoints
                 return DuplicateProblem(request);
             }
 
+            // Only a warning: a CD from 1975 is probably the year of the original album, not a mistake worth rejecting.
             var formatFirstYear = request.Format.FirstYear();
             if (formatFirstYear is not null && formatFirstYear > request.ReleaseYear)
             {
@@ -144,6 +145,7 @@ public static class MediaEndpoints
 
             if (format is not null)
             {
+                // TryParse also accepts any number, such as "7", so IsDefined checks that the format really exists.
                 var isValid = Enum.TryParse(format, ignoreCase: true, out MediaFormat parsedFormat);
                 if (!isValid || !Enum.IsDefined(parsedFormat))
                 {
