@@ -106,7 +106,7 @@ public sealed class PartB_CrudTests(PostgresFixture postgres) : ApiTestBase(post
             Ct);
         string[] expected =
         [
-            "id", "owner_id", "format", "title", "artist", "release_year", "label",
+            "id", "owner_id", "format", "title", "artist_id", "release_year", "label",
             "catalog_number", "acquired_on", "notes", "created_at", "updated_at",
         ];
         Assert.Equal(expected.Order(), columns.Order());
@@ -119,9 +119,9 @@ public sealed class PartB_CrudTests(PostgresFixture postgres) : ApiTestBase(post
             "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'media_items'", Ct);
         Assert.True(
             indexes.Any(d => d.StartsWith("CREATE UNIQUE INDEX", StringComparison.Ordinal)
-                             && d.Contains("(owner_id, format, artist, title, release_year)", StringComparison.Ordinal)
+                             && d.Contains("(owner_id, format, artist_id, title, release_year)", StringComparison.Ordinal)
                              && d.Contains("NULLS NOT DISTINCT", StringComparison.Ordinal)),
-            "Expected a unique index on (owner_id, format, artist, title, release_year) NULLS NOT DISTINCT. Found:\n"
+            "Expected a unique index on (owner_id, format, artist_id, title, release_year) NULLS NOT DISTINCT. Found:\n"
             + string.Join("\n", indexes));
     }
 

@@ -1,6 +1,8 @@
+using Backline.Api.Features.Artists;
 using Backline.Api.Infrastructure;
 using Backline.Api.Infrastructure.Auth;
 using Backline.Api.Infrastructure.Database;
+using Backline.Api.Infrastructure.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -14,7 +16,7 @@ public static class MediaEndpoints
         Id: item.Id,
         Format: item.Format,
         Title: item.Title,
-        Artist: item.Artist,
+        Artist: item.Artist.Name,
         ReleaseYear: item.ReleaseYear,
         Label: item.Label,
         CatalogNumber: item.CatalogNumber,
@@ -49,6 +51,7 @@ public static class MediaEndpoints
         group.MapPost("", async Task<Results<ProblemHttpResult, ValidationProblem, Created<MediaItemResponse>>> (
             ICurrentUser currentUser,
             ILogger<MediaItem> logger,
+            IArtistResolver artists,
             TimeProvider timeProvider,
             BacklineDbContext dbContext,
             CancellationToken cancellationToken,
@@ -62,6 +65,7 @@ public static class MediaEndpoints
                 return AcquiredOnValidationProblem();
             }
 
+            var artist = await artists.GetOrCreateAsync(request.Artist, cancellationToken);
             var mediaId = Guid.CreateVersion7();
             var newMediaItem = new MediaItem
             {
@@ -69,7 +73,8 @@ public static class MediaEndpoints
                 OwnerId = currentUser.Id,
                 Format = request.Format,
                 Title = request.Title,
-                Artist = request.Artist,
+                Artist = artist,
+                ArtistId = artist.Id,
                 ReleaseYear = request.ReleaseYear,
                 Label = request.Label,
                 CatalogNumber = request.CatalogNumber,
@@ -93,7 +98,12 @@ public static class MediaEndpoints
             var formatFirstYear = request.Format.FirstYear();
             if (formatFirstYear is not null && formatFirstYear > request.ReleaseYear)
             {
-                logger.LogWarning("{Format} '{Title}' has release year {ReleaseYear}, before the format existed ({FirstYear}); saved anyway, check the year.", request.Format, request.Title, request.ReleaseYear, formatFirstYear);
+                logger.LogWarning("{Format} '{Title}' has release year {ReleaseYear}, before the format existed ({FirstYear}); saved anyway, check the year.",
+                    request.Format,
+                    LogSafe.Value(request.Title),
+                    request.ReleaseYear,
+                    formatFirstYear
+                );
             }
 
             return TypedResults.Created($"/v1/media/{mediaId}", ToResponse(newMediaItem));
@@ -149,14 +159,16 @@ public static class MediaEndpoints
 
             if (search is not null)
             {
-                query = query.Where(m => EF.Functions.ILike(m.Title, $"%{search}%") || EF.Functions.ILike(m.Artist, $"%{search}%"));
+                var normalizedSearch = SearchText.Normalize(search);
+                query = query.Where(m => EF.Functions.ILike(m.Title, $"%{search}%") || EF.Functions.ILike(m.Artist.SearchName, $"%{normalizedSearch}%"));
             }
 
             var total = await query.CountAsync(cancellationToken);
-            var mediaItems = await query.OrderBy(m => m.Artist)
+            var mediaItems = await query.OrderBy(m => m.Artist.Name)
                 .ThenBy(m => m.Title)
                 .Skip((page - 1) * (int)pageSize)
                 .Take((int)pageSize)
+                .Include(m => m.Artist)
                 .ToListAsync(cancellationToken);
 
             var response = new PagedResponse<MediaItemResponse>(
@@ -178,6 +190,7 @@ public static class MediaEndpoints
             var mediaItem = await dbContext.MediaItems
                 .AsNoTracking()
                 .Where(m => m.Id == id && m.OwnerId == currentUser.Id)
+                .Include(m => m.Artist)
                 .FirstOrDefaultAsync(cancellationToken);
             if (mediaItem is null)
             {
@@ -190,6 +203,7 @@ public static class MediaEndpoints
         group.MapPut("/{id:guid}", async Task<Results<ProblemHttpResult, ValidationProblem, Ok<MediaItemResponse>>> (
             Guid id,
             ICurrentUser currentUser,
+            IArtistResolver artistResolver,
             TimeProvider timeProvider,
             BacklineDbContext dbContext,
             CancellationToken cancellationToken,
@@ -211,9 +225,11 @@ public static class MediaEndpoints
                 return MediaItemNotFound(id);
             }
 
+            var artist = await artistResolver.GetOrCreateAsync(request.Artist, cancellationToken);
             mediaItem.Format = request.Format;
             mediaItem.Title = request.Title;
-            mediaItem.Artist = request.Artist;
+            mediaItem.Artist = artist;
+            mediaItem.ArtistId = artist.Id;
             mediaItem.ReleaseYear = request.ReleaseYear;
             mediaItem.Label = request.Label;
             mediaItem.CatalogNumber = request.CatalogNumber;
@@ -241,8 +257,8 @@ public static class MediaEndpoints
         ) =>
         {
             var mediaItem = await dbContext.MediaItems
-                                        .Where(m => m.Id == id && m.OwnerId == currentUser.Id)
-                                        .FirstOrDefaultAsync(cancellationToken);
+                .Where(m => m.Id == id && m.OwnerId == currentUser.Id)
+                .FirstOrDefaultAsync(cancellationToken);
             if (mediaItem is null)
             {
                 return MediaItemNotFound(id);

@@ -17,10 +17,132 @@ namespace Backline.Api.Infrastructure.Database.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("Backline.Api.Features.Artists.Artist", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("SearchName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("search_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_artists");
+
+                    b.HasIndex("OwnerId", "SearchName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_artists_owner_id_search_name");
+
+                    b.ToTable("artists", (string)null);
+                });
+
+            modelBuilder.Entity("Backline.Api.Features.Concerts.Concert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("Promoter")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("promoter");
+
+                    b.Property<short>("Rating")
+                        .HasColumnType("smallint")
+                        .HasColumnName("rating");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("VenueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("venue_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_concerts");
+
+                    b.HasIndex("VenueId")
+                        .HasDatabaseName("ix_concerts_venue_id");
+
+                    b.HasIndex("OwnerId", "Date", "VenueId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_concerts_owner_id_date_venue_id");
+
+                    b.ToTable("concerts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_concerts_rating", "rating BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("Backline.Api.Features.Concerts.ConcertArtist", b =>
+                {
+                    b.Property<Guid>("ArtistId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("artist_id");
+
+                    b.Property<Guid>("ConcertId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("concert_id");
+
+                    b.Property<short>("BillingOrder")
+                        .HasColumnType("smallint")
+                        .HasColumnName("billing_order");
+
+                    b.HasKey("ArtistId", "ConcertId")
+                        .HasName("pk_concert_artists");
+
+                    b.HasIndex("ConcertId", "BillingOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ix_concert_artists_concert_id_billing_order");
+
+                    b.ToTable("concert_artists", (string)null);
+                });
 
             modelBuilder.Entity("Backline.Api.Features.Media.MediaItem", b =>
                 {
@@ -32,11 +154,9 @@ namespace Backline.Api.Infrastructure.Database.Migrations
                         .HasColumnType("date")
                         .HasColumnName("acquired_on");
 
-                    b.Property<string>("Artist")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("artist");
+                    b.Property<Guid>("ArtistId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("artist_id");
 
                     b.Property<string>("CatalogNumber")
                         .HasMaxLength(50)
@@ -85,13 +205,117 @@ namespace Backline.Api.Infrastructure.Database.Migrations
                     b.HasKey("Id")
                         .HasName("pk_media_items");
 
-                    b.HasIndex("OwnerId", "Format", "Artist", "Title", "ReleaseYear")
-                        .IsUnique()
-                        .HasDatabaseName("ix_media_items_owner_id_format_artist_title_release_year");
+                    b.HasIndex("ArtistId")
+                        .HasDatabaseName("ix_media_items_artist_id");
 
-                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerId", "Format", "Artist", "Title", "ReleaseYear"), false);
+                    b.HasIndex("OwnerId", "Format", "ArtistId", "Title", "ReleaseYear")
+                        .IsUnique()
+                        .HasDatabaseName("ix_media_items_owner_id_format_artist_id_title_release_year");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerId", "Format", "ArtistId", "Title", "ReleaseYear"), false);
 
                     b.ToTable("media_items", (string)null);
+                });
+
+            modelBuilder.Entity("Backline.Api.Features.Venues.Venue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("city");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("SearchName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("search_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_venues");
+
+                    b.HasIndex("OwnerId", "SearchName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_venues_owner_id_search_name");
+
+                    b.ToTable("venues", (string)null);
+                });
+
+            modelBuilder.Entity("Backline.Api.Features.Concerts.Concert", b =>
+                {
+                    b.HasOne("Backline.Api.Features.Venues.Venue", "Venue")
+                        .WithMany("Concerts")
+                        .HasForeignKey("VenueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_concerts_venues_venue_id");
+
+                    b.Navigation("Venue");
+                });
+
+            modelBuilder.Entity("Backline.Api.Features.Concerts.ConcertArtist", b =>
+                {
+                    b.HasOne("Backline.Api.Features.Artists.Artist", "Artist")
+                        .WithMany("Concerts")
+                        .HasForeignKey("ArtistId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_concert_artists_artists_artist_id");
+
+                    b.HasOne("Backline.Api.Features.Concerts.Concert", "Concert")
+                        .WithMany("Lineup")
+                        .HasForeignKey("ConcertId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_concert_artists_concerts_concert_id");
+
+                    b.Navigation("Artist");
+
+                    b.Navigation("Concert");
+                });
+
+            modelBuilder.Entity("Backline.Api.Features.Media.MediaItem", b =>
+                {
+                    b.HasOne("Backline.Api.Features.Artists.Artist", "Artist")
+                        .WithMany("MediaItems")
+                        .HasForeignKey("ArtistId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_media_items_artists_artist_id");
+
+                    b.Navigation("Artist");
+                });
+
+            modelBuilder.Entity("Backline.Api.Features.Artists.Artist", b =>
+                {
+                    b.Navigation("Concerts");
+
+                    b.Navigation("MediaItems");
+                });
+
+            modelBuilder.Entity("Backline.Api.Features.Concerts.Concert", b =>
+                {
+                    b.Navigation("Lineup");
+                });
+
+            modelBuilder.Entity("Backline.Api.Features.Venues.Venue", b =>
+                {
+                    b.Navigation("Concerts");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,7 +1,9 @@
+using Backline.Api.Infrastructure.Database;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -25,6 +27,9 @@ public sealed class BacklineApiFactory(string connectionString, string environme
     /// <summary>Every log record the app wrote (W-01, W-02).</summary>
     public FakeLogCollector Logs => Services.GetRequiredService<FakeLogCollector>();
 
+    /// <summary>Every SQL query the app ran (EX-04 AC-15).</summary>
+    public CommandCounter Sql { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environment);
@@ -39,6 +44,7 @@ public sealed class BacklineApiFactory(string connectionString, string environme
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
+            services.ConfigureDbContext<BacklineDbContext>(options => options.AddInterceptors(Sql));
 
             // Has no effect until Part D registers JWT bearer; then it swaps the dev-token
             // settings for the test issuer, audience and signing key.

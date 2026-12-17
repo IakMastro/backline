@@ -1,3 +1,5 @@
+using Backline.Api.Features.Artists;
+
 namespace Backline.Api.Features.Media;
 
 // EX-02 §3.2 stub: the shape is given. Mapping it (MediaItemConfiguration.cs) is yours.
@@ -9,7 +11,8 @@ public class MediaItem
     public string OwnerId { get; set; } = "";    // the token's "sub"; not exposed in the API
     public MediaFormat Format { get; set; }
     public string Title { get; set; } = "";
-    public string Artist { get; set; } = "";     // plain text until EX-04 (D-27)
+    public Artist Artist { get; set; } = null!;
+    public Guid ArtistId { get; set; }
     public int? ReleaseYear { get; set; }
     public string? Label { get; set; }
     public string? CatalogNumber { get; set; }
