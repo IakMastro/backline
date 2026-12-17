@@ -152,7 +152,116 @@ public sealed class PartC_ConcertTests(PostgresFixture postgres) : ApiTestBase(p
         await AssertRowCountsAsync(concerts: 20, venues: 2, artists: 10);
     }
 
+    /// Rule 3.3.14 for venues: one row, and the city is kept even when the request that sent it loses the race.
+    [Fact]
+    public async Task AC13_Concurrent_requests_for_the_same_new_venue_create_one_row_and_keep_the_city()
+    {
+        using var client = CreateClient();
+
+        for (var round = 1; round <= 20; round++)
+        {
+            var withoutCity = Concert("Race A", "2025-01-01", $"Venue {round}", "Opeth");
+            var withCity = Concert("Race B", "2025-01-02", $"Venue {round}", "Haken");
+            withCity["city"] = "Athens";
+
+            await AssertBothCreatedAsync(client, round, withoutCity, withCity);
+        }
+
+        await AssertRowCountsAsync(concerts: 40, venues: 20, artists: 2);
+        Assert.Equal(20L, await Postgres.ScalarAsync<long>("SELECT count(*) FROM venues WHERE city = 'Athens'", Ct));
+    }
+
+    /// Rule 3.3.14 with two shared artists: opposite lineups must not deadlock, and each keeps its own billing order.
+    [Fact]
+    public async Task AC13_Concurrent_requests_with_opposite_lineups_both_succeed()
+    {
+        using var client = CreateClient();
+
+        for (var round = 1; round <= 20; round++)
+        {
+            var date = $"2025-01-{round:00}";
+            await AssertBothCreatedAsync(
+                client,
+                round,
+                Concert("Race A", date, "Fuzz Club", $"Opeth {round}", $"Haken {round}"),
+                Concert("Race B", date, "Gagarin 205", $"Haken {round}", $"Opeth {round}"));
+        }
+
+        await AssertRowCountsAsync(concerts: 40, venues: 2, artists: 40);
+        const string headliners = """
+            SELECT count(*) FROM concert_artists ca
+            JOIN concerts c ON c.id = ca.concert_id
+            JOIN artists a ON a.id = ca.artist_id
+            WHERE ca.billing_order = 1
+              AND ((c.title = 'Race A' AND a.name LIKE 'Opeth%') OR (c.title = 'Race B' AND a.name LIKE 'Haken%'))
+            """;
+        Assert.Equal(40L, await Postgres.ScalarAsync<long>(headliners, Ct));
+    }
+
+    /// The same for PUT, which resolves its new lineup the same way.
+    [Fact]
+    public async Task AC13_Concurrent_puts_with_opposite_lineups_both_succeed()
+    {
+        using var client = CreateClient();
+        var first = Text(await CreateAsync(client, Concert("Race A", "2025-01-01", "Fuzz Club", "Megadeth")), "id");
+        var second = Text(await CreateAsync(client, Concert("Race B", "2025-01-01", "Gagarin 205", "Megadeth")), "id");
+
+        for (var round = 1; round <= 20; round++)
+        {
+            string opeth = $"Opeth {round}", haken = $"Haken {round}";
+            var responses = await Task.WhenAll(
+                client.PutAsJsonAsync($"/v1/concerts/{first}", Concert("Race A", "2025-01-01", "Fuzz Club", opeth, haken), Ct),
+                client.PutAsJsonAsync($"/v1/concerts/{second}", Concert("Race B", "2025-01-01", "Gagarin 205", haken, opeth), Ct));
+
+            foreach (var response in responses)
+            {
+                Assert.True(
+                    response.StatusCode == HttpStatusCode.OK,
+                    $"Round {round}: expected 200, got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
+            }
+            Assert.Equal(opeth, Text((await GetObjectAsync(client, $"/v1/concerts/{first}"))["artists"]![0]!, "name"));
+            Assert.Equal(haken, Text((await GetObjectAsync(client, $"/v1/concerts/{second}"))["artists"]![0]!, "name"));
+        }
+    }
+
+    private static async Task AssertBothCreatedAsync(HttpClient client, int round, JsonObject first, JsonObject second)
+    {
+        var responses = await Task.WhenAll(
+            client.PostAsJsonAsync("/v1/concerts", first, Ct),
+            client.PostAsJsonAsync("/v1/concerts", second, Ct));
+
+        foreach (var response in responses)
+        {
+            Assert.True(
+                response.StatusCode == HttpStatusCode.Created,
+                $"Round {round}: expected 201, got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
+        }
+    }
+
     // ---------- Must fail cleanly ----------
+
+    [Fact]
+    public async Task F01_Same_artist_listed_twice_returns_400_and_saves_nothing()
+    {
+        using var client = CreateClient();
+        var response = await client.PostAsJsonAsync(
+            "/v1/concerts", Concert("Another title", "2024-06-12", "πλατεια νερου", ["Opeth", "Mothers of Million", "OPETH"]), Ct
+        );
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await ReadProblemAsync(response);
+        var errors = problem["errors"] as JsonObject
+               ?? throw new Xunit.Sdk.XunitException($"Expected an 'errors' object in: {problem.ToJsonString()}");
+        var entry = errors.FirstOrDefault(e =>
+            string.Equals(e.Key, "artists", StringComparison.OrdinalIgnoreCase)
+            || e.Key.EndsWith("." + "artists", StringComparison.OrdinalIgnoreCase)
+        );
+        Assert.True(entry.Key is not null, $"No validation error for 'artists'. Errors: {errors.ToJsonString()}");
+        var messages = entry.Value!.AsArray().Select(m => m!.GetValue<string>());
+        Assert.Contains("Artist 'OPETH' is listed twice.", messages);
+        await AssertRowCountsAsync(concerts: 0, venues: 0, artists: 0);
+    }
+
 
     [Fact]
     public async Task F02_Same_date_and_venue_returns_409_and_leaves_nothing_behind()
@@ -200,6 +309,76 @@ public sealed class PartC_ConcertTests(PostgresFixture postgres) : ApiTestBase(p
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.NotNull((await ReadProblemAsync(response))["errors"]);
         await AssertRowCountsAsync(concerts: 0, venues: 0, artists: 0);
+    }
+
+    /// Rule 3.3.9 for the names inside the list, on POST and PUT.
+    [Theory]
+    [InlineData("blank")]
+    [InlineData("null")]
+    [InlineData("201 characters")]
+    public async Task F03_Invalid_artist_names_return_400_and_change_nothing(string problem)
+    {
+        using var client = CreateClient();
+        var id = Text(await CreateAsync(client, Concert("Saved", "2025-01-01", "Fuzz Club", "Opeth")), "id");
+        JsonNode? bad = problem switch
+        {
+            "blank" => "  ",
+            "null" => null,
+            "201 characters" => new string('x', 201),
+            _ => throw new ArgumentOutOfRangeException(nameof(problem), problem, "Unknown case."),
+        };
+        JsonObject Body()
+        {
+            var body = Concert("New", "2025-02-02", "Gagarin 205");
+            body["artists"] = new JsonArray("Haken", bad?.DeepClone());
+            return body;
+        }
+
+        await AssertArtistsErrorAsync(await client.PostAsJsonAsync("/v1/concerts", Body(), Ct));
+        await AssertArtistsErrorAsync(await client.PutAsJsonAsync($"/v1/concerts/{id}", Body(), Ct));
+        await AssertRowCountsAsync(concerts: 1, venues: 1, artists: 1);
+    }
+
+    /// The longest allowed name is still accepted.
+    [Fact]
+    public async Task F03_Artist_name_of_200_characters_is_accepted()
+    {
+        using var client = CreateClient();
+        var name = new string('x', 200);
+
+        var concert = await CreateAsync(client, Concert("Long", "2025-01-01", "Fuzz Club", name));
+
+        Assert.Equal([name], ArtistNames(concert));
+    }
+
+    /// Rule 3.3.10 uses the normalised name, so accents and spacing don't hide a duplicate.
+    [Theory]
+    [InlineData("Mötley Crüe", "Motley Crue")]
+    [InlineData("Πυξ Λαξ", "ΠΎΞ ΛΆΞ")]
+    [InlineData("Blind Guardian", " blind   guardian ")]
+    public async Task F01_Duplicates_are_found_by_normalised_name_on_post_and_put(string first, string second)
+    {
+        using var client = CreateClient();
+        var id = Text(await CreateAsync(client, Concert("Saved", "2025-01-01", "Fuzz Club", "Opeth")), "id");
+        var body = Concert("New", "2025-02-02", "Gagarin 205", first, second);
+        var expected = $"Artist '{second}' is listed twice.";
+
+        Assert.Contains(expected, await AssertArtistsErrorAsync(await client.PostAsJsonAsync("/v1/concerts", body, Ct)));
+        Assert.Contains(expected, await AssertArtistsErrorAsync(await client.PutAsJsonAsync($"/v1/concerts/{id}", body, Ct)));
+        await AssertRowCountsAsync(concerts: 1, venues: 1, artists: 1);
+    }
+
+    /// Asserts a 400 with an error for the artists (prefixed or not, any case), and returns its messages.
+    private static async Task<string[]> AssertArtistsErrorAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await ReadProblemAsync(response);
+        var messages = (problem["errors"] as JsonObject)?
+            .Where(e => e.Key.Contains("artists", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(e => e.Value!.AsArray().Select(m => m!.GetValue<string>()))
+            .ToArray() ?? [];
+        Assert.True(messages.Length > 0, $"Expected an error for 'artists' in: {problem.ToJsonString()}");
+        return messages;
     }
 
     [Fact]

@@ -43,7 +43,8 @@ public sealed class VenueResolver(BacklineDbContext db, ICurrentUser currentUser
                 venue = await db.Venues.SingleAsync(a => a.OwnerId == currentUser.Id && a.SearchName == normalizedName, ct);
             }
         }
-        else if (venue.City is null && city is not null)
+
+        if (venue.City is null && city is not null)
         {
             venue.City = city;
             await db.SaveChangesAsync(ct);

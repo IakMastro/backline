@@ -39,6 +39,53 @@ public static class ConcertEndpoints
         detail: $"You already have a concert at {venue.Name} on {request.Date:yyyy-MM-dd}."
     );
 
+    private static async Task<Dictionary<string, Artist>> ResolveArtistsAsync(
+        IReadOnlyList<string> names, IArtistResolver artists, CancellationToken ct
+    )
+    {
+        var resolved = new Dictionary<string, Artist>();
+        foreach (var name in names.OrderBy(SearchText.Normalize, StringComparer.Ordinal))
+        {
+
+            resolved[name] = await artists.GetOrCreateAsync(name, ct);
+        }
+        return resolved;
+    }
+
+    private static ValidationProblem? ValidateLineup(IReadOnlyList<string> names)
+    {
+        var seen = new HashSet<string>();
+        foreach (var name in names)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return TypedResults.ValidationProblem(
+                    title: "Field is missing",
+                    errors: new Dictionary<string, string[]> { ["artists"] = ["Artist name is missing"] }
+                );
+            }
+
+            if (name.Length > 200)
+            {
+                return TypedResults.ValidationProblem(
+                    title: "Field is too long",
+                    errors: new Dictionary<string, string[]> { ["artists"] = [$"Artist '{name}' has too many characters"] }
+                );
+            }
+
+            var normalizedName = SearchText.Normalize(name);
+            if (!seen.Add(normalizedName))
+            {
+                return TypedResults.ValidationProblem(
+                    title: "Duplicated lineup",
+                    errors: new Dictionary<string, string[]> { ["artists"] = [$"Artist '{name}' is listed twice."] }
+                );
+            }
+        }
+        return null;
+    }
+
+
     public static IEndpointRouteBuilder MapConcertEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/v1/concerts").RequireAuthorization();
@@ -69,15 +116,25 @@ public static class ConcertEndpoints
                 UpdatedAt = timeInstant
             };
 
+            var lineupProblems = ValidateLineup(request.Artists);
+            if (lineupProblems is not null)
+            {
+                return lineupProblems;
+            }
+
             await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
             var venue = await venues.GetOrCreateAsync(request.Venue, request.City, cancellationToken);
             newConcert.Venue = venue;
             newConcert.VenueId = venue.Id;
 
+            var resolved = await ResolveArtistsAsync(
+                request.Artists, artists, cancellationToken
+            );
+
             short billingOrder = 1;
-            foreach (var a in request.Artists)
+            foreach (var name in request.Artists)
             {
-                var artist = await artists.GetOrCreateAsync(a, cancellationToken);
+                var artist = resolved[name];
                 newConcert.Lineup.Add(new ConcertArtist
                 {
                     ConcertId = concertId,
@@ -175,7 +232,7 @@ public static class ConcertEndpoints
             return TypedResults.Ok(ToResponse(concert));
         });
 
-        group.MapPut("/{id:guid}", async Task<Results<ProblemHttpResult, Ok<ConcertResponse>>> (
+        group.MapPut("/{id:guid}", async Task<Results<ProblemHttpResult, ValidationProblem, Ok<ConcertResponse>>> (
             Guid id,
             ICurrentUser currentUser,
             IArtistResolver artists,
@@ -187,6 +244,12 @@ public static class ConcertEndpoints
         ) =>
         {
             var timeInstant = timeProvider.GetUtcNow();
+
+            var lineupProblems = ValidateLineup(request.Artists);
+            if (lineupProblems is not null)
+            {
+                return lineupProblems;
+            }
 
             var concert = await dbContext.Concerts
                 .Where(c => c.Id == id && c.OwnerId == currentUser.Id)
@@ -200,11 +263,15 @@ public static class ConcertEndpoints
             await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
             var venue = await venues.GetOrCreateAsync(request.Venue, request.City, cancellationToken);
 
+            var resolved = await ResolveArtistsAsync(
+                request.Artists, artists, cancellationToken
+            );
+
             short billingOrder = 1;
             List<ConcertArtist> lineup = [];
-            foreach (var a in request.Artists)
+            foreach (var name in request.Artists)
             {
-                var artist = await artists.GetOrCreateAsync(a, cancellationToken);
+                var artist = resolved[name];
                 lineup.Add(new ConcertArtist
                 {
                     ConcertId = concert.Id,
