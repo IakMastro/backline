@@ -8,6 +8,12 @@ Each part of Backline has its own version and changelog:
 
 This file covers what the parts share: CI, the local database, docs and repository settings. These have no version, so they're listed by date.
 
+## 2026-12-18
+
+### Added
+
+- HTTP request templates in `requests/` for the VS Code REST Client, covering every API endpoint.
+
 ## 2026-12-17
 
 ### Added

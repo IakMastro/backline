@@ -1,0 +1,74 @@
+@baseUrl = http://localhost:5263
+@token = {{$dotenv TOKEN}}
+# Filled in from the response of the create request below.
+@mediaId = {{createMedia.response.body.$.id}}
+
+### Create a media item. Send this first: the requests below use its id.
+# Send it twice to get 409, already exists.
+# @name createMedia
+POST {{baseUrl}}/v1/media
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "format": "vinyl",
+  "title": "Example Album",
+  "artist": "Example Artist",
+  "releaseYear": 1999,
+  "label": "Example Records",
+  "catalogNumber": "EX-001",
+  "acquiredOn": "2026-12-01",
+  "notes": "First pressing"
+}
+
+### List media items (artist, then title)
+GET {{baseUrl}}/v1/media
+Authorization: Bearer {{token}}
+
+### List with filters: search (title or artist), format (cd, dvd, vinyl) and paging
+GET {{baseUrl}}/v1/media
+    ?search=example
+    &format=vinyl
+    &page=1
+    &pageSize=10
+Authorization: Bearer {{token}}
+
+### Read one item
+GET {{baseUrl}}/v1/media/{{mediaId}}
+Authorization: Bearer {{token}}
+
+### Replace an item. PUT replaces every field: optional fields left out become empty.
+PUT {{baseUrl}}/v1/media/{{mediaId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "format": "cd",
+  "title": "Example Album (Remastered)",
+  "artist": "Example Artist",
+  "releaseYear": 2005,
+  "label": "Example Records",
+  "catalogNumber": "EX-001-CD",
+  "acquiredOn": "2026-12-01",
+  "notes": null
+}
+
+### Delete an item: 204
+DELETE {{baseUrl}}/v1/media/{{mediaId}}
+Authorization: Bearer {{token}}
+
+### Error: missing title and artist: 400
+POST {{baseUrl}}/v1/media
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "format": "cd"
+}
+
+### Error: no token: 401
+GET {{baseUrl}}/v1/media
+
+### Error: unknown id: 404
+GET {{baseUrl}}/v1/media/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}

@@ -1,0 +1,7 @@
+@baseUrl = http://localhost:5263
+
+### Health check: "Healthy" when the database can be reached
+GET {{baseUrl}}/health
+
+### OpenAPI document (development only)
+GET {{baseUrl}}/openapi/v1.json
