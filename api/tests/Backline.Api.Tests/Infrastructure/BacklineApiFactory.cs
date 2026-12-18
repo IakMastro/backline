@@ -1,4 +1,4 @@
-using Backline.Api.Infrastructure.Database;
+using Backline.Api.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;

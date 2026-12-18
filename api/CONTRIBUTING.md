@@ -4,7 +4,7 @@ Start with the [general guide](../CONTRIBUTING.md) for branches, commits and pul
 
 ## Code
 
-- Each feature has its own folder in `Features/`, with its entity, EF mapping, DTOs and endpoints. Code that several features share goes in `Infrastructure/`.
+- Code is grouped by kind, not by feature: entities in `Models/`, EF mappings in `Data/Configurations/`, request and response records in `Dtos/` (one record per file), endpoint groups in `Endpoints/`, and injected helpers such as the resolvers in `Services/`. Each folder is its own namespace.
 - A new endpoint group needs `RequireAuthorization()`, and a call in `Program.cs`.
 - **Every query filters on `OwnerId`.** If an item belongs to someone else, return the same `404` as for a missing one.
 - Never return an entity from an endpoint. Use a DTO, and leave `OwnerId` out of it.
@@ -28,7 +28,7 @@ dotnet tool install --global dotnet-ef --version "10.*"
 After changing an entity or its mapping, add a migration:
 
 ```bash
-dotnet ef migrations add YourMigrationName --project api/src/Backline.Api --output-dir Infrastructure/Database/Migrations
+dotnet ef migrations add YourMigrationName --project api/src/Backline.Api --output-dir Data/Migrations
 ```
 
 - Read the generated code before you run it. Renames and moved data usually need changes by hand.

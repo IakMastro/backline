@@ -1,4 +1,4 @@
-using Backline.Api.Infrastructure.Database;
+using Backline.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;

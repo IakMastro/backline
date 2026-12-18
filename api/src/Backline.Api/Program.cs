@@ -1,12 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Backline.Api.Features.Artists;
-using Backline.Api.Features.Concerts;
-using Backline.Api.Features.Media;
-using Backline.Api.Features.Venues;
-using Backline.Api.Infrastructure;
-using Backline.Api.Infrastructure.Auth;
-using Backline.Api.Infrastructure.Database;
+using Backline.Api.Auth;
+using Backline.Api.Data;
+using Backline.Api.Endpoints;
+using Backline.Api.Models;
+using Backline.Api.Options;
+using Backline.Api.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 

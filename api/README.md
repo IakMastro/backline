@@ -114,14 +114,20 @@ The API doesn't start if the connection string is missing or a paging value is o
 ```
 api/
 ├── src/Backline.Api/
-│   ├── Features/          One folder per feature: entity, mapping, DTOs, endpoints
-│   │   ├── Artists/
-│   │   ├── Concerts/
-│   │   ├── Media/
-│   │   └── Venues/
-│   ├── Infrastructure/    Database and migrations, the current user, text helpers
+│   ├── Auth/              The current user and the OpenAPI bearer scheme
+│   ├── Data/              DbContext, EF mappings (Configurations/) and Migrations/
+│   ├── Dtos/              Request and response records, one per file
+│   ├── Endpoints/         One endpoint group per resource
+│   ├── Models/            Entities and enums
+│   ├── Options/           Settings bound from the Backline section
+│   ├── Services/          Artist and venue resolvers
+│   ├── Text/              Name matching and log-safe text
 │   └── Program.cs         Services, settings and endpoint mapping
 └── tests/Backline.Api.Tests/
+    ├── Endpoints/         API tests per resource
+    ├── HostSetup/         Startup and settings
+    ├── Infrastructure/    Test host, database container, tokens
+    └── Migrations/        Data migration tests
 ```
 
 ## Tests

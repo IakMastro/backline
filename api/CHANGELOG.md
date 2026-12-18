@@ -6,7 +6,9 @@ Changes to the rest of the repository are in the [root changelog](../CHANGELOG.m
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- **Code layout:** folders and namespaces are grouped by kind (`Models`, `Dtos`, `Endpoints`, `Services`, `Data`, `Auth`, `Options`, `Text`) instead of by feature. No change to the endpoints or the database.
 
 ## [0.1.0] - 2026-12-17
 
