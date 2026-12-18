@@ -4,7 +4,7 @@ Start with the [general guide](../CONTRIBUTING.md) for branches, commits and pul
 
 ## Code
 
-- Code is grouped by kind, not by feature: entities in `Models/`, EF mappings in `Data/Configurations/`, request and response records in `Dtos/` (one record per file), endpoint groups in `Endpoints/`, and injected helpers such as the resolvers in `Services/`. Each folder is its own namespace.
+- Code is grouped by kind, not by feature: entities in `Models/`, EF mappings in `Data/Configurations/`, request and response records in `Dtos/` (one record per file, in a subfolder per resource; `PagedResponse` stays at the top), endpoint groups in `Endpoints/`, and injected helpers such as the resolvers in `Services/`. Each folder is its own namespace, except the `Dtos/` subfolders: every DTO is in `Backline.Api.Dtos`.
 - A new endpoint group needs `RequireAuthorization()`, and a call in `Program.cs`.
 - **Every query filters on `OwnerId`.** If an item belongs to someone else, return the same `404` as for a missing one.
 - Never return an entity from an endpoint. Use a DTO, and leave `OwnerId` out of it.

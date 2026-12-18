@@ -116,7 +116,7 @@ api/
 ├── src/Backline.Api/
 │   ├── Auth/              The current user and the OpenAPI bearer scheme
 │   ├── Data/              DbContext, EF mappings (Configurations/) and Migrations/
-│   ├── Dtos/              Request and response records, one per file
+│   ├── Dtos/              Request and response records, one per file, in a folder per resource
 │   ├── Endpoints/         One endpoint group per resource
 │   ├── Models/            Entities and enums
 │   ├── Options/           Settings bound from the Backline section
