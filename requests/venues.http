@@ -1,0 +1,17 @@
+@baseUrl = http://localhost:5263
+@token = {{$dotenv TOKEN}}
+
+### List venues (most concerts first), with concert counts
+GET {{baseUrl}}/v1/venues
+Authorization: Bearer {{token}}
+
+### Search by part of the name, with paging
+GET {{baseUrl}}/v1/venues
+    ?search=example
+    &page=1
+    &pageSize=10
+Authorization: Bearer {{token}}
+
+### Error: page below 1: 400
+GET {{baseUrl}}/v1/venues?page=0
+Authorization: Bearer {{token}}

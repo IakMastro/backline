@@ -1,0 +1,95 @@
+@baseUrl = http://localhost:5263
+@token = {{$dotenv TOKEN}}
+# Filled in from the response of the create request below.
+@concertId = {{createConcert.response.body.$.id}}
+
+### Create a concert. Send this first: the requests below use its id.
+# Send it twice to get 409, already exists.
+# Artists: 1 to 20 names, headliner first. Venues and artists are created on first use.
+# @name createConcert
+POST {{baseUrl}}/v1/concerts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Summer Night",
+  "date": "2026-07-04",
+  "venue": "Example Arena",
+  "city": "Athens",
+  "promoter": "Example Promotions",
+  "rating": 5,
+  "notes": "Great sound",
+  "artists": ["Headliner", "Support Act"]
+}
+
+### List concerts (newest first)
+GET {{baseUrl}}/v1/concerts
+Authorization: Bearer {{token}}
+
+### List with filters. search: part of title, artist or venue. artist, venue: whole name.
+GET {{baseUrl}}/v1/concerts
+    ?search=summer
+    &artist=Headliner
+    &venue=Example%20Arena
+    &year=2026
+    &minRating=4
+    &page=1
+    &pageSize=10
+Authorization: Bearer {{token}}
+
+### Read one concert
+GET {{baseUrl}}/v1/concerts/{{concertId}}
+Authorization: Bearer {{token}}
+
+### Replace a concert. PUT replaces everything, including the lineup.
+PUT {{baseUrl}}/v1/concerts/{{concertId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Summer Night (Rain Date)",
+  "date": "2026-07-05",
+  "venue": "Example Arena",
+  "city": "Athens",
+  "promoter": null,
+  "rating": 4,
+  "notes": null,
+  "artists": ["Support Act", "Headliner", "Special Guest"]
+}
+
+### Delete a concert: 204
+DELETE {{baseUrl}}/v1/concerts/{{concertId}}
+Authorization: Bearer {{token}}
+
+### Error: rating out of range (1 to 5): 400
+POST {{baseUrl}}/v1/concerts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Broken",
+  "date": "2026-08-01",
+  "venue": "Example Arena",
+  "rating": 9,
+  "artists": ["Headliner"]
+}
+
+### Error: artist listed twice (names match loosely): 400
+POST {{baseUrl}}/v1/concerts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Broken",
+  "date": "2026-08-01",
+  "venue": "Example Arena",
+  "rating": 3,
+  "artists": ["Headliner", "HEADLINER"]
+}
+
+### Error: no token: 401
+GET {{baseUrl}}/v1/concerts
+
+### Error: unknown id: 404
+GET {{baseUrl}}/v1/concerts/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
