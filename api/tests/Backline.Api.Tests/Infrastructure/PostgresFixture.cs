@@ -1,4 +1,4 @@
-using Backline.Api.Infrastructure.Database;
+using Backline.Api.Data;
 using Backline.Api.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

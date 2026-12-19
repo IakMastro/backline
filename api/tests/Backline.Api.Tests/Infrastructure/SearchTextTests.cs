@@ -1,4 +1,4 @@
-using Backline.Api.Infrastructure.Text;
+using Backline.Api.Text;
 
 namespace Backline.Api.Tests.Infrastructure;
 

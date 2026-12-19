@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using Backline.Api.Infrastructure;
+using Backline.Api.Options;
 using Backline.Api.Tests.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
