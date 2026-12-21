@@ -1,0 +1,21 @@
+{
+  "python-envs.pythonProjects": [
+    {
+      "path": "tools/import",
+      "envManager": "ms-python.python:venv",
+      "packageManager": "ms-python.python:pip"
+    }
+  ],
+  // This repo formats Python with ruff (tools/import/pyproject.toml, line-length 100),
+  // the same tool CI checks with `ruff format --check`. Overrides the user-level Black.
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.formatOnType": false,
+    "editor.codeActionsOnSave": {
+      "source.organizeImports.ruff": "explicit"
+    }
+  },
+  // Use the project's pinned ruff from tools/import/.venv; falls back to the bundled one.
+  "ruff.importStrategy": "fromEnvironment"
+}
