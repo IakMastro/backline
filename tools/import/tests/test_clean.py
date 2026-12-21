@@ -277,3 +277,49 @@ def test_W05_only_a_placeholder_leaves_no_artists(make_frame, warnings_logged) -
         "Row 2: placeholder artist 'κ.α.' dropped.",
         "Row 2: no artists left; row skipped.",
     ]
+
+
+# --- Added before Part B: rule 3.3.4(f), length limits ---------------------------------
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected"),
+    [
+        pytest.param(
+            {"event": "x" * 301},
+            "Row 2: title is too long (301 > 300); row skipped.",
+            id="title-301",
+        ),
+        pytest.param(
+            {"notes": "y" * 4001},
+            "Row 2: notes is too long (4001 > 4000); row skipped.",
+            id="notes-4001",
+        ),
+    ],
+)
+def test_R334f_too_long_fields_skip_the_row(
+    make_frame, warnings_logged, overrides, expected
+) -> None:
+    """{field} uses the payload's field names (title, notes); {len} first, then the limit."""
+    result = clean(make_frame(overrides))
+
+    assert result.payloads == []
+    assert warnings_logged() == [expected]
+
+
+def test_R334f_limits_are_inclusive(make_frame, warnings_logged) -> None:
+    result = clean(make_frame({"event": "x" * 300, "notes": "y" * 4000}))
+
+    assert len(result.payloads) == 1
+    assert warnings_logged() == []
+
+
+def test_R334f_runs_after_the_artist_rules(make_frame, warnings_logged) -> None:
+    """(e) comes before (f): with only a placeholder AND a too-long title, the row is skipped
+    for having no artists, and the length rule never speaks."""
+    clean(make_frame({"event": "x" * 301, "artists": "κ.α."}))
+
+    assert warnings_logged() == [
+        "Row 2: placeholder artist 'κ.α.' dropped.",
+        "Row 2: no artists left; row skipped.",
+    ]

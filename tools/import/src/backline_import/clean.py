@@ -22,6 +22,9 @@ EXPECTED_COLUMNS = (
 PLACEHOLDER_ARTISTS = frozenset({"κ.α.", "κ.α", "και άλλους πολλούς που δεν τους θυμάμαι"})
 normalized_placeholder_artists = frozenset([normalize(a) for a in PLACEHOLDER_ARTISTS])
 
+MAX_TITLE = 300
+MAX_NOTES = 4000
+
 logger = logging.getLogger(__name__)
 
 
@@ -65,34 +68,12 @@ def clean(frame: pl.DataFrame, corrections: Mapping[str, str] | None = None) -> 
         .then(pl.format("Row {}: invalid date '{}'; row skipped.", "row", "Ημερομηνία"))
         .when(pl.col("Τοποθεσία") == "")
         .then(pl.format("Row {}: no venue; row skipped.", "row"))
-        .when(pl.col("Event").str.len_chars().gt(300))
-        .then(
-            pl.format(
-                "Row {}: title is too long ({} > 300); row skipped.",
-                "row",
-                pl.col("Event").str.len_chars(),
-            )
-        )
-        .when(pl.col("Παρατηρήσεις").str.len_chars().gt(4000))
-        .then(
-            pl.format(
-                "Row {}: notes is too long ({} > 4000); row skipped.",
-                "row",
-                pl.col("Παρατηρήσεις").str.len_chars(),
-            )
-        )
         .alias("warning"),
     )
 
     blank = checked.filter(pl.col("warning") == "blank").height
     row_rules = checked.filter(pl.col("warning").is_not_null() & (pl.col("warning") != "blank"))
-    kept = (
-        checked.filter(pl.col("warning").is_null())
-        .drop("warning")
-        .with_columns(
-            pl.col("Διοργανωτής", "Παρατηρήσεις").replace("", None),
-        )
-    )
+    kept = checked.filter(pl.col("warning").is_null()).drop("warning")
 
     artists = (
         kept.select("row", pl.col("Καλλιτέχνης/ες").str.split(",").alias("artist"))
@@ -141,6 +122,24 @@ def clean(frame: pl.DataFrame, corrections: Mapping[str, str] | None = None) -> 
                 pl.col("artists").list.len(),
             )
         )
+        .when(pl.col("Event").str.len_chars().gt(MAX_TITLE))
+        .then(
+            pl.format(
+                "Row {}: title is too long ({} > {}); row skipped.",
+                "row",
+                pl.col("Event").str.len_chars(),
+                MAX_TITLE,
+            )
+        )
+        .when(pl.col("Παρατηρήσεις").str.len_chars().gt(MAX_NOTES))
+        .then(
+            pl.format(
+                "Row {}: notes is too long ({} > {}); row skipped.",
+                "row",
+                pl.col("Παρατηρήσεις").str.len_chars(),
+                MAX_NOTES,
+            )
+        )
         .alias("warning"),
     )
 
@@ -169,8 +168,12 @@ def clean(frame: pl.DataFrame, corrections: Mapping[str, str] | None = None) -> 
             "row",
         ).alias("warning"),
     )
-    final = venue_checked.filter(~pl.col("same_day_venue")).drop(
-        "same_day_venue", "first_row", "first_venue"
+    final = (
+        venue_checked.filter(~pl.col("same_day_venue"))
+        .drop("same_day_venue", "first_row", "first_venue")
+        .with_columns(
+            pl.col("Διοργανωτής", "Παρατηρήσεις").replace("", None),
+        )
     )
 
     all_warnings = pl.concat(
