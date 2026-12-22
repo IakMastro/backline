@@ -5,7 +5,7 @@ Each part of Backline has its own version and changelog:
 | Part | Version | Changelog |
 |---|---|---|
 | API | 0.1.0 | [api/CHANGELOG.md](api/CHANGELOG.md) |
-| Import tool | 0.1.0, not released yet | [tools/import/CHANGELOG.md](tools/import/CHANGELOG.md) |
+| Import tool | 0.1.0 | [tools/import/CHANGELOG.md](tools/import/CHANGELOG.md) |
 
 This file covers what the parts share: CI, the local database, docs and repository settings. These have no version, so they're listed by date.
 

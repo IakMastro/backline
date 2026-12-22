@@ -2,7 +2,7 @@
 
 Loads concerts from a Google Sheet into [Backline](../../README.md), through its [API](../../api/README.md). You can run it again at any time: concerts that are already there are left alone.
 
-**Version:** 0.1.0, not released yet ([changelog](CHANGELOG.md)).
+**Version:** 0.1.0 ([changelog](CHANGELOG.md)).
 
 Built with Python 3.12, Polars, gspread, httpx and typer.
 

@@ -11,7 +11,7 @@ It's a personal project in early development. So far there's the API and a tool 
 | Part | Status | Where |
 |---|---|---|
 | API | 0.1.0 | [`api/`](api/README.md) |
-| Import tool, to load concerts from a Google Sheet | 0.1.0, not released yet | [`tools/import/`](tools/import/README.md) |
+| Import tool, to load concerts from a Google Sheet | 0.1.0 | [`tools/import/`](tools/import/README.md) |
 | Web app | planned | |
 
 ## Getting started

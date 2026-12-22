@@ -6,7 +6,9 @@ Changes to the rest of the repository are in the [root changelog](../../CHANGELO
 
 ## [Unreleased]
 
-This will be 0.1.0, the first version.
+## [0.1.0] - 2026-12-22
+
+The first version.
 
 ### Added
 
