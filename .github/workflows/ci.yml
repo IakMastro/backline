@@ -56,3 +56,30 @@ jobs:
               skipped=$(grep -h -o ' notExecuted="[0-9]*"' TestResults/*.trx | grep -o "[0-9]*" | awk '{s+=$1} END {print s+0}')
               echo "Tests: $passed passed, $failed failed, $skipped skipped"  >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  python:
+    name: python
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: tools/import
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Sync
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check
+      - name: Check formatting
+        run: uv run ruff format --check
+      - name: Tests
+        run: uv run pytest

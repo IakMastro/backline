@@ -14,6 +14,8 @@ This file covers what the parts share: CI, the local database, docs and reposito
 ### Added
 
 - The import tool in `tools/import/`, with its own README, changelog and contributing guide.
+- A CI job for the import tool: linting, formatting and tests.
+- Dependabot updates for its Python packages, once a week.
 - VS Code settings that format Python with Ruff, and a recommendation for its extension.
 
 ## 2026-12-17

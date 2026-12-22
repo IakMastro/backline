@@ -42,7 +42,7 @@ Add a package with `uv add`, or `uv add --dev` for one that only development nee
 
 ## Before you push
 
-Run these checks:
+CI runs the same checks:
 
 ```bash
 uv sync --locked

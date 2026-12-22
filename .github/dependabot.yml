@@ -18,3 +18,13 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: deps
+  - package-ecosystem: uv
+    schedule:
+      interval: weekly
+    directory: "/tools/import"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: deps
+    groups:
+      uv-minor-patch:
+        update-types: [minor, patch]
