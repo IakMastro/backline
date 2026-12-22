@@ -19,6 +19,8 @@ class AuthError(Exception):
 
 
 class BacklineClient:
+    """Saves concerts through the API, one at a time. Tests pass a fake transport."""
+
     def __init__(
         self,
         base_url: str,
@@ -42,10 +44,13 @@ class BacklineClient:
         then FAILED."""
         problem = ""
         for attempt in range(self.retries):
+            # Wait before a retry, so there is no wait after the last attempt.
             if attempt > 0:
                 time.sleep(self.backoff * 2 ** (attempt - 1))
             try:
                 response = self.client.post("/v1/concerts", json=payload.to_json(), timeout=10)
+            # Connection errors and timeouts. After a timeout the concert may have been saved
+            # anyway. The retry then gets a 409, so it can't be saved twice.
             except httpx.TransportError as err:
                 problem = str(err)
                 continue
@@ -70,6 +75,7 @@ class BacklineClient:
                     )
                 case code if code >= 500:
                     problem = str(response.status_code)
+                # Unexpected, such as a 404 from a wrong URL. Fail this concert, not the whole run.
                 case _:
                     return Outcome.FAILED, str(response.status_code)
         return (Outcome.FAILED, f"{problem} after {self.retries} attempts")

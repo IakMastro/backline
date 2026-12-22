@@ -22,6 +22,7 @@ EXPECTED_COLUMNS = (
 PLACEHOLDER_ARTISTS = frozenset({"κ.α.", "κ.α", "και άλλους πολλούς που δεν τους θυμάμαι"})
 normalized_placeholder_artists = frozenset([normalize(a) for a in PLACEHOLDER_ARTISTS])
 
+# The API's own limits. Checking them here means that a dry run finds these rows too.
 MAX_TITLE = 300
 MAX_NOTES = 4000
 
@@ -53,10 +54,14 @@ def clean(frame: pl.DataFrame, corrections: Mapping[str, str] | None = None) -> 
         )
     frame = frame.rename(str.strip)
 
+    # offset=2 gives the row numbers that the sheet shows: the header is row 1.
     trimmed = frame.with_columns(pl.all().str.strip_chars()).with_row_index("row", offset=2)
+    # strict=False turns a bad value into null, so it becomes a warning instead of an exception.
     rating = pl.col("Βαθμολογία").cast(pl.Int8, strict=False)
     date = pl.col("Ημερομηνία").str.to_date("%m/%d/%Y", strict=False)
 
+    # The first rule that matches wins, so a row gets only one of these.
+    # Blank rows go first: they can have a leftover rating of 0, which isn't worth a warning.
     checked = trimmed.with_columns(
         rating.alias("rating"),
         date.alias("date"),
@@ -75,6 +80,8 @@ def clean(frame: pl.DataFrame, corrections: Mapping[str, str] | None = None) -> 
     row_rules = checked.filter(pl.col("warning").is_not_null() & (pl.col("warning") != "blank"))
     kept = checked.filter(pl.col("warning").is_null()).drop("warning")
 
+    # One line per artist, only for rows that are still kept: a skipped row needs no
+    # artist warnings. pos is the place in the lineup.
     artists = (
         kept.select("row", pl.col("Καλλιτέχνης/ες").str.split(",").alias("artist"))
         .explode("artist")
@@ -84,6 +91,7 @@ def clean(frame: pl.DataFrame, corrections: Mapping[str, str] | None = None) -> 
     )
 
     key = normalize_expr(pl.col("artist"))
+    # Correct names before looking for duplicates, because a corrected name can be one.
     artists = artists.with_columns(
         is_placeholder=key.is_in(normalized_placeholder_artists)
     ).with_columns(
@@ -111,6 +119,7 @@ def clean(frame: pl.DataFrame, corrections: Mapping[str, str] | None = None) -> 
         .agg(pl.col("artist").sort_by("pos").alias("artists"))
     )
 
+    # A left join keeps the rows that have no artists left, so they get a warning too.
     joined = kept.join(good, on="row", how="left").with_columns(
         pl.when(pl.col("artists").is_null())
         .then(pl.format("Row {}: no artists left; row skipped.", "row"))
@@ -147,6 +156,7 @@ def clean(frame: pl.DataFrame, corrections: Mapping[str, str] | None = None) -> 
     venue_key = normalize_expr(pl.col("Τοποθεσία"))
 
     group = ("date", venue_key)
+    # Compare only rows that are still kept, so a skipped row can't push out a good one.
     venue_checked = (
         joined.filter(pl.col("warning").is_null())
         .drop("warning")
@@ -172,10 +182,12 @@ def clean(frame: pl.DataFrame, corrections: Mapping[str, str] | None = None) -> 
         venue_checked.filter(~pl.col("same_day_venue"))
         .drop("same_day_venue", "first_row", "first_venue")
         .with_columns(
+            # Send an empty optional field as null, not as an empty text.
             pl.col("Διοργανωτής", "Παρατηρήσεις").replace("", None),
         )
     )
 
+    # Sort by sheet row, then in the order the rules ran (stage), then by place in the lineup.
     all_warnings = pl.concat(
         [
             row_rules.select(
@@ -201,7 +213,7 @@ def clean(frame: pl.DataFrame, corrections: Mapping[str, str] | None = None) -> 
                 title=row["Event"],
                 date=row["date"],
                 venue=row["Τοποθεσία"],
-                city=None,
+                city=None,  # the sheet has no city column
                 promoter=row["Διοργανωτής"],
                 rating=row["rating"],
                 notes=row["Παρατηρήσεις"],

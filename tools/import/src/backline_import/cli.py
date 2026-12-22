@@ -12,6 +12,7 @@ from backline_import.client import BacklineClient
 from backline_import.runner import run
 from backline_import.sources import CsvSource, GoogleSheetSource
 
+# Logs go to stderr, which leaves stdout for the summary line.
 logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
@@ -19,6 +20,7 @@ app = typer.Typer()
 
 
 def is_inside_git_repo(file: Path) -> bool:
+    """exists() rather than is_dir(), because .git is a file in a git worktree."""
     return any((folder / ".git").exists() for folder in file.parents)
 
 
@@ -31,10 +33,12 @@ def import_concerts(
             exists=True,
             dir_okay=False,
             readable=True,
+            # Follows symbolic links, so a link to a key inside a repository is refused too.
             resolve_path=True,
         ),
     ] = None,
     api_url: Annotated[str | None, typer.Option(envvar="BACKLINE_API_URL")] = None,
+    # Hidden, because a token typed as an option ends up in the shell history.
     token: Annotated[str | None, typer.Option(envvar="BACKLINE_TOKEN", hidden=True)] = None,
     sheet_id: Annotated[str | None, typer.Option(envvar="BACKLINE_SHEET_ID")] = None,
     worksheet: Annotated[str | None, typer.Option(envvar="BACKLINE_WORKSHEET")] = "Sheet1",
@@ -47,12 +51,14 @@ def import_concerts(
         Path | None, typer.Option("--corrections", exists=True, dir_okay=False)
     ] = None,
 ):
+    """Import concerts from a Google Sheet, or a CSV file, into Backline."""
     if google_sa_key is not None and is_inside_git_repo(google_sa_key):
         logger.error(
             f"The service-account key must live outside the repository: {google_sa_key}",
         )
         return 2
 
+    # typer can't check these itself, because --dry-run and --csv need fewer settings.
     required = [
         ("BACKLINE_API_URL", api_url, True),
         ("BACKLINE_TOKEN", token, not dry_run),
@@ -69,6 +75,7 @@ def import_concerts(
         with corrections.open("rb") as file:
             try:
                 corrections_map = tomllib.load(file)
+            # Invalid TOML, or a file that isn't UTF-8.
             except ValueError as err:
                 logger.error(f"Cannot read the corrections file {corrections}: {err}")
                 return 2
@@ -83,9 +90,12 @@ def main(argv: list[str] | None = None) -> int:
     """backline-import [--dry-run] [--csv PATH] [--corrections PATH]. Settings come from env
     (or a .env file): BACKLINE_API_URL, BACKLINE_TOKEN, BACKLINE_SHEET_ID,
     BACKLINE_WORKSHEET (default 'Sheet1'), GOOGLE_SA_KEY."""
+    # Before typer runs, or it wouldn't see the settings from .env.
     load_dotenv()
 
     try:
+        # standalone_mode=False makes typer raise its errors and return the exit code,
+        # instead of ending the program itself.
         return typer.main.get_command(app).main(args=argv, standalone_mode=False)
     except typer.TyperException as err:
         logger.error(err)

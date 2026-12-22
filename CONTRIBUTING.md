@@ -5,6 +5,7 @@ Thanks for your interest! Backline is a small personal project, so please open a
 This page covers the whole repository. Each part also has its own guide:
 
 - [API](api/CONTRIBUTING.md)
+- [Import tool](tools/import/CONTRIBUTING.md)
 
 ## Making a change
 
@@ -25,7 +26,7 @@ Every pull request runs CI (formatting, build, tests) and CodeQL. Both should pa
 
 The repository is public, and git remembers everything.
 
-- **No secrets.** Local passwords go in `deploy/.env` (ignored by git) or in user secrets.
+- **No secrets.** Local passwords go in `deploy/.env` (ignored by git) or in user secrets. The import tool's settings go in `tools/import/.env`, also ignored, and its Google key stays outside the repository.
 - **No real personal data.** Use made-up concerts, collections and users in tests and examples.
 
 ## Security problems

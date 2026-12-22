@@ -45,6 +45,7 @@ def run(
         for payload in results.payloads:
             try:
                 outcome, message = client.post_concert(payload)
+            # The API would refuse the other rows too. The summary still counts what was sent.
             except AuthError as err:
                 logger.error(err)
                 exit_code = 2

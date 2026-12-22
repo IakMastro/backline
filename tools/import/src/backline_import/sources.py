@@ -17,6 +17,8 @@ class SheetSource(Protocol):
 
 
 class GoogleSheetSource:
+    """Reads one worksheet, as the text that the sheet shows. Never writes to it."""
+
     def __init__(self, key_file: Path, sheet_id: str, worksheet: str) -> None:
         self._key_file = key_file
         self._sheet_id = sheet_id
@@ -28,6 +30,7 @@ class GoogleSheetSource:
             data = sheet.worksheet(self._worksheet).get_all_values()
         except (
             gspread.exceptions.WorksheetNotFound,
+            # What gspread raises when the sheet isn't shared with the service account.
             PermissionError,
             gspread.exceptions.SpreadsheetNotFound,
         ) as err:
@@ -40,6 +43,8 @@ class GoogleSheetSource:
             raise SheetFormatError(f"Worksheet '{self._worksheet}' is empty.")
 
         headers = data[0]
+        # gspread makes all rows equally wide, so stray cells to the right of the table add
+        # empty headers. Polars would refuse repeated names too, but with a less helpful message.
         repeated_headers = collections.Counter(headers)
 
         if any(count > 1 for count in repeated_headers.values()):
@@ -51,6 +56,7 @@ class GoogleSheetSource:
                 " Delete stray cells to the right of the table."
             )
 
+        # gspread already pads the rows. This check is for the day that it doesn't.
         width = len(headers)
         for row_number, row in enumerate(data[1:], start=2):
             if len(row) > width:
@@ -66,8 +72,12 @@ class GoogleSheetSource:
 
 
 class CsvSource:
+    """Reads a CSV export of the sheet, for tests and for runs without Google."""
+
     def __init__(self, path: Path) -> None:
         self._path = path
 
     def read(self) -> pl.DataFrame:
+        # Without these two, Polars guesses types and turns empty cells into null, and the
+        # result would differ from GoogleSheetSource.
         return pl.read_csv(self._path, empty_string_is_null=False, infer_schema=False)

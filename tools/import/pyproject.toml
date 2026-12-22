@@ -1,7 +1,7 @@
 [project]
 name = "backline-import"
 version = "0.1.0"
-description = "Add your description here"
+description = "Import concerts from a Google Sheet into Backline"
 readme = "README.md"
 authors = [
     { name = "Iakovos Mastrogiannopoulos", email = "iakmastro@outlook.com.gr" }

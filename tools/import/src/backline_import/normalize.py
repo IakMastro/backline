@@ -1,6 +1,7 @@
-"""Text normalisation that matches the API's SearchText.Normalize exactly (D-43).
+"""Decides when two names are the same. Must match the API's SearchText.Normalize exactly,
+or the tool and the API would disagree about duplicates.
 
-The Polars expression is the single source of truth (D-49); normalize() reuses it.
+normalize_expr() holds the rules, and normalize() reuses it, so there is only one version.
 """
 
 import polars as pl
@@ -16,6 +17,7 @@ def normalize_expr(expr: pl.Expr) -> pl.Expr:
         .str.normalize("NFD")
         .str.replace_all(r"\p{Mn}", "")
         .str.to_lowercase()
+        # After lowercasing, because that turns a 'Σ' at the end of a word into 'ς'.
         .str.replace_all("ς", "σ", literal=True)
         .str.normalize("NFC")
         .fill_null("")
