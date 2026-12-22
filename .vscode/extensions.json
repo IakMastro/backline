@@ -1,0 +1,4 @@
+{
+  // Suggested when this repo is opened in VS Code; .vscode/settings.json uses ruff as the Python formatter.
+  "recommendations": ["charliermarsh.ruff"]
+}
