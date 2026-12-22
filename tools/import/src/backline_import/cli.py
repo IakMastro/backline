@@ -1,12 +1,18 @@
 """Command line entry point: settings from env, then the runner."""
 
 import logging
+import tomllib
 from pathlib import Path
 from typing import Annotated
 
 import typer
 from dotenv import load_dotenv
 
+from backline_import.client import BacklineClient
+from backline_import.runner import run
+from backline_import.sources import CsvSource, GoogleSheetSource
+
+logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
 app = typer.Typer()
@@ -17,7 +23,7 @@ def is_inside_git_repo(file: Path) -> bool:
 
 
 @app.command()
-def backup(
+def import_concerts(
     google_sa_key: Annotated[
         Path | None,
         typer.Option(
@@ -36,8 +42,10 @@ def backup(
         bool,
         typer.Option("--dry-run"),
     ] = False,
-    csv: Annotated[Path | None, typer.Option("--csv")] = None,
-    corrections: Annotated[Path | None, typer.Option("--corrections")] = None,
+    csv: Annotated[Path | None, typer.Option("--csv", exists=True, dir_okay=False)] = None,
+    corrections: Annotated[
+        Path | None, typer.Option("--corrections", exists=True, dir_okay=False)
+    ] = None,
 ):
     if google_sa_key is not None and is_inside_git_repo(google_sa_key):
         logger.error(
@@ -45,7 +53,30 @@ def backup(
         )
         return 2
 
-    return 0
+    required = [
+        ("BACKLINE_API_URL", api_url, True),
+        ("BACKLINE_TOKEN", token, not dry_run),
+        ("BACKLINE_SHEET_ID", sheet_id, not csv),
+        ("GOOGLE_SA_KEY", google_sa_key, not csv),
+    ]
+    for name, value, needed in required:
+        if needed and not value:
+            logger.error(f"Missing setting: {name}")
+            return 2
+
+    corrections_map = None
+    if corrections:
+        with corrections.open("rb") as file:
+            try:
+                corrections_map = tomllib.load(file)
+            except ValueError as err:
+                logger.error(f"Cannot read the corrections file {corrections}: {err}")
+                return 2
+
+    client = None if dry_run else BacklineClient(base_url=api_url, token=token)
+    source = CsvSource(csv) if csv else GoogleSheetSource(google_sa_key, sheet_id, worksheet)
+    _, exit_code = run(source, client, dry_run=dry_run, corrections=corrections_map)
+    return exit_code
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -53,4 +84,9 @@ def main(argv: list[str] | None = None) -> int:
     (or a .env file): BACKLINE_API_URL, BACKLINE_TOKEN, BACKLINE_SHEET_ID,
     BACKLINE_WORKSHEET (default 'Sheet1'), GOOGLE_SA_KEY."""
     load_dotenv()
-    return typer.main.get_command(app).main(args=argv, standalone_mode=False)
+
+    try:
+        return typer.main.get_command(app).main(args=argv, standalone_mode=False)
+    except typer.TyperException as err:
+        logger.error(err)
+        return 2

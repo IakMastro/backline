@@ -23,8 +23,18 @@ class GoogleSheetSource:
         self._worksheet = worksheet
 
     def read(self) -> pl.DataFrame:
-        sheet = gspread.service_account(filename=self._key_file).open_by_key(self._sheet_id)
-        data = sheet.worksheet(self._worksheet).get_all_values()
+        try:
+            sheet = gspread.service_account(filename=self._key_file).open_by_key(self._sheet_id)
+            data = sheet.worksheet(self._worksheet).get_all_values()
+        except (
+            gspread.exceptions.WorksheetNotFound,
+            PermissionError,
+            gspread.exceptions.SpreadsheetNotFound,
+        ) as err:
+            raise SheetFormatError(
+                f"Cannot open worksheet '{self._worksheet}' in sheet '{self._sheet_id}'."
+                " Check both names, and that the sheet is shared with the service account's email."
+            ) from err
 
         if not data:
             raise SheetFormatError(f"Worksheet '{self._worksheet}' is empty.")
