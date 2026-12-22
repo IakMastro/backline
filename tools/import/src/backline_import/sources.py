@@ -36,7 +36,8 @@ class GoogleSheetSource:
         ) as err:
             raise SheetFormatError(
                 f"Cannot open worksheet '{self._worksheet}' in sheet '{self._sheet_id}'."
-                " Check both names, and that the sheet is shared with the service account's email."
+                " Check both names, and that the sheet is shared with the service account's email"
+                " and that the Google Sheets API is enabled."
             ) from err
 
         if not data:
